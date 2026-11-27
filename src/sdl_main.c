@@ -313,7 +313,7 @@ static void vsync(void)
 {
     double t = now(), target = t_last_present + 1.0 / 70;
     if (target < t) target = t;
-    while (now() < target) { pump(); run_timers(); SDL_Delay(1); }
+    while (now() < target) { script_keys_ex(1); pump(); run_timers(); SDL_Delay(1); }
     present();
 }
 

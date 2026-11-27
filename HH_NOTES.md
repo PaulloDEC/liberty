@@ -321,6 +321,11 @@ timing depends on CPU speed vs retrace length (port: one step per frame).
   enhanced, audio, window) with --original / --enhanced; game folder = the executable's folder
   when the game is there; GitHub Actions (Windows via vcpkg, Linux with bundled libSDL2,
   releases on v* tags); README-PLAYERS.txt.
+- 2026-11-28 fix (Paul): the mission screen was skipped (mission 1 always) in the real build:
+  the Enter that chose the difficulty was still down when the instant MISSIONS.PCX load
+  finished; HARRY11 now waits once for that key to be let go (the original relied on its disk
+  load time).  Same class as the refusal-screen tick wait.  The automated key scripts
+  (HH_KEYS "@ms") now also run during frame waits.  The port is called "Liberty".
 - Next: Phase 2 (display: DPI, high framerate with interpolation, run-ahead).
 
 ## 12. Enhanced-port target (from Paul's "Lattice" feature list, 2026-11-27)

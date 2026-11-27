@@ -133,8 +133,14 @@ void harry11_main(void)
     MMAX = UNLOCKED ? 4 : 3;
     CHOSEN = 0;
     int shareware = tp_has_param("SHWR");
+    int first = 1;
     for (;;) {
         frame(0xff);
+        /* The original goes straight on to the mission choice, where a held Enter/fire/space
+           chooses at once; under DOS, loading MISSIONS.PCX took long enough for the key that
+           chose the difficulty to be let go.  The port's load is instant, so it waits for that
+           release once here (otherwise mission 1 is always picked without the screen showing). */
+        if (first) { FE_WAIT_WHILE(IN(4) | KS(0x1c) | KS(0x1d) | KS(0x39)); first = 0; }
         do {
             FE_POINT();
             if (IN(4) | KS(0x1c) | KS(0x1d) | KS(0x39)) CHOSEN = 1;
