@@ -1,0 +1,3 @@
+#!/bin/sh
+# dense one-line-per-basic-block listing of procs
+python3 -I "$(dirname "$0")/compact.py" "$(dirname "$0")/../../work/asm/${HHASM:-HARRY5}.asm" "$(dirname "$0")/${HHDS:-ds_h5.txt}" "$@" 2>&1 | grep -v "^  push    bp$\|^  mov     bp, sp$" | sed 's/^  //' | sed 's/mov     di, w\[actor_iter\]; shl     di, 7/DI=iter*128/' | awk '{printf "%s; ", $0} /^(jmp|jne|je|jb|ja|jg|jl|jae|jbe|jge|jle|retf|ret|leave)/{print ""}' | sed 's/; $//; s/  */ /g; s/mov di, w\[actor_iter\]; shl di, 7; add di, 0x3bce; push ds; pop es; mov w\[bp - \(0x[0-9a-f]*\|[0-9]\)\], di; mov w\[bp - \(0x[0-9a-f]*\|[0-9]\)\], es;/A=cur;/g; s/les di, ptr \[bp - [0-9a-fx]*\]; //g; s/mov di, w\[actor_iter\]; shl di, 7; add di, 0x3bce; push ds; push di;/push A;/g; s/push cs; call/call/g'

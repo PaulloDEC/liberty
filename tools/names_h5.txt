@@ -1,0 +1,34 @@
+# HARRY5 names: label  name   # notes
+s16d2_0000 SYS_InitTurbo
+s16d2_0116 SYS_Halt
+s16d2_0530 SYS_StackCheck
+s16d2_0502 SYS_RangeCheckLong
+s16d2_0bd2 SYS_LongMul        # dx:ax * bx:cx -> dx:ax (386 path if Test8086>=2)
+s16d2_0c0f SYS_LongDivMod     # dx:ax / bx:cx
+s16d2_1346 SYS_Random         # Random(word) -> ax
+s16d2_13a3 SYS_NextRandSeed   # RandSeed := RandSeed*$08088405+1
+s16d2_0ce7 SYS_StrLoad
+s16d2_0d01 SYS_StrStore
+s16d2_0d66 SYS_StrConcat
+s16d2_0dd8 SYS_StrCompare
+s16d2_15d3 SYS_Move
+s16d2_15f7 SYS_FillChar
+s16d2_160b SYS_UpCase
+s16d2_0b32 SYS_ParamStr
+s16d2_0900 SYS_Assign
+s16d2_093b SYS_Reset
+s16d2_0944 SYS_Rewrite
+s16d2_09bc SYS_Close
+s16d2_0a26 SYS_BlockRead
+s16d2_0a2d SYS_BlockWrite
+s16d2_04ed SYS_IOResult
+s16d2_155e SYS_FileSize
+s16d2_1547 SYS_FilePos?
+s16d2_0a8e SYS_Seek
+s16d2_028a SYS_GetMem?
+s16d2_029f SYS_FreeMem?
+s16d2_130c SYS_Real_op130c
+s16d2_1312 SYS_Real_op1312
+s16d2_1320 SYS_Real_IntToReal?
+s16d2_132c SYS_Real_Trunc?
+s16d2_0e8f SYS_StrCopy?

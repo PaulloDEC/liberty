@@ -1,0 +1,74 @@
+#ifndef ENGINE_H
+#define ENGINE_H
+#include <stdint.h>
+void e_fill(uint32_t dst, uint16_t count, uint8_t value);
+void e_spawn_actor(uint8_t type, int16_t x, int16_t y, uint8_t b0d, uint16_t minslot);
+void e_spawn_shot(uint8_t type, int16_t x, int16_t y, uint8_t b0d, uint16_t minslot, uint8_t b2e);
+uint8_t e_fg_tile(uint16_t x, uint16_t y);
+uint8_t e_solid_at(uint16_t x, uint16_t y);
+#endif
+uint8_t e_player_touches(uint8_t type);
+uint8_t e_walk(uint32_t recp, int8_t dx);
+uint8_t e_on_screen(uint32_t recp);
+void e_draw_actors(void);
+void e_draw_shots(void);
+void e_draw_front(void);
+void e_hw_dac(uint8_t idx, uint8_t r, uint8_t g, uint8_t b);
+extern void (*e_dac_hook)(uint8_t idx, uint8_t r, uint8_t g, uint8_t b);
+void e_sound(uint8_t p1, uint8_t p2, uint8_t p3, int8_t id);
+void e_msg_start(uint32_t src, uint16_t n);
+void e_face_player(void);
+uint8_t e_shot_hits_actor(void);
+uint16_t e_actor_hit_by_shot(void);
+uint8_t e_actor_touches_player(void);
+void e_msg_tick(void);
+void e_show_msg(uint32_t str);
+void e_msg_line_tick(void);
+void e_hurt_player(uint8_t dmg);
+void e_walker(int16_t hp, uint16_t f_first, uint16_t f_last, int16_t u14, int16_t u12, int16_t u10,
+              int16_t u0e, int16_t u0c, int16_t anim, int16_t speed, int16_t u06);
+void e_hurt_player10(void);
+void e_brute(int16_t hp, uint16_t f_walk, uint16_t f_hit, uint16_t f_attack);
+void e_static_enemy(int16_t hp, uint16_t f_first, uint16_t f_last, int16_t u0e, int16_t u0c,
+                    int16_t anim, int16_t u08, uint8_t mirror);
+void e_crumble(void); void e_health_pickup(void); void e_shot_puff(void); void e_explosion(void);
+void e_line_init(uint32_t recp, int16_t tx, int16_t ty);
+void e_line_step(uint32_t recp, uint16_t speed);
+void e_breakable(void); void e_shot_splash(void); void e_shot_scatter(void);
+extern int16_t e_1cc3_prev_dx, e_1cc3_prev_dy;
+void e_jet_hazard(void); void e_spawner_1d(void); void e_spawner_1e(void); void e_lever(void); void e_access_code(void);
+void e_anim_28(void); void e_indicator(void); void e_marker(void); void e_bubble(void);
+void e_shot_throw(void); void e_shoot_trigger(void); void e_touch_trigger(void);
+void e_disk(void); void e_exit_lift(void); void e_shot_bomb(void); void e_rock(void);
+void e_captive_1b(void); void e_captive_4b(void);
+void e_proj_h(void); void e_proj_v(void);
+void e_debris(void); void e_spark(void);
+void e_coin(void);
+void e_rock_dropper(void);
+void e_hatcher(void);
+void e_crate(void);
+void e_smoke(void); void e_jet_puff(void); void e_nozzle_flame(void);
+void e_shot_flame(void);
+void e_shot_grenade(void);
+void e_shot_missile(void);
+void e_captive_1c(void);
+void e_door(void);
+void e_crusher(void);
+void e_forcefield(void);
+void e_forcefield2(void); extern uint16_t e_4965_cx;
+void e_generator(void);
+void e_robot(void);
+void e_powerup(void);
+void e_checkpoint(void); void e_tile_anim(void);
+void e_boss_3a(void);
+void e_boss_spit(void); void e_boss_3d(void);
+void e_boss_bomb(void); void e_boss_48(void);
+void e_boss_throw(void); void e_boss_46(void);
+void e_boss_orb(void); void e_charger(void);
+void e_biter(void); void e_crawler(void);
+void e_shield_walker(void); void e_shuttle(void); void e_target(void);
+void e_homer(void); void e_patroller(void);
+void e_patroller2(void); void e_jumper(void);
+void e_dasher(void);
+void e_flyer(void); void e_update_actors(void);
+void e_speaker_tick(void); void e_timer_tick(void); extern void (*e_speaker_hook)(uint16_t hz); extern void (*e_joy_read_hook)(void);

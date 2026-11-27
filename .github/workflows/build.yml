@@ -1,0 +1,70 @@
+# Builds the port for Windows (x64) and Linux (x64) on every push and pull request, and attaches
+# the zipped builds to a GitHub Release when a tag such as v0.1.0 is pushed.
+# No game data is involved: players copy the build into their Alien Carnage folder.
+name: build
+
+on:
+  push:
+    branches: ['**']
+    tags: ['v*']
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: SDL2 (vcpkg)
+        run: vcpkg install sdl2:x64-windows
+      - name: Configure
+        run: cmake -B build -A x64 -DCMAKE_TOOLCHAIN_FILE="$env:VCPKG_INSTALLATION_ROOT/scripts/buildsystems/vcpkg.cmake"
+      - name: Build
+        run: cmake --build build --config Release
+      - name: Package
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory dist | Out-Null
+          Copy-Item build/Release/*.exe dist/
+          Copy-Item build/Release/*.dll dist/
+          Copy-Item README-PLAYERS.txt dist/
+          Compress-Archive -Path dist/* -DestinationPath harry-windows-x64.zip
+      - uses: actions/upload-artifact@v4
+        with:
+          name: harry-windows-x64
+          path: harry-windows-x64.zip
+      - name: Release
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: harry-windows-x64.zip
+
+  linux:
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: SDL2
+        run: sudo apt-get update && sudo apt-get install -y libsdl2-dev
+      - name: Configure
+        run: cmake -B build -DCMAKE_BUILD_TYPE=Release
+      - name: Build
+        run: cmake --build build -j
+      - name: Package
+        run: |
+          mkdir -p dist
+          cp build/harry5 dist/
+          cp "$(ldconfig -p | grep -m1 'libSDL2-2.0.so.0 ' | sed 's/.*=> //')" dist/
+          cp README-PLAYERS.txt dist/
+          tar -czf harry-linux-x64.tar.gz -C dist .
+      - uses: actions/upload-artifact@v4
+        with:
+          name: harry-linux-x64
+          path: harry-linux-x64.tar.gz
+      - name: Release
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: harry-linux-x64.tar.gz

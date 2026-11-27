@@ -1,0 +1,33 @@
+# front-end unit variables: name, address in HARRY13's DS
+# bank unit (02B9 in HARRY13)
+vf_file      cd1e   # TP file record of the bank / temp file
+vf_eof       cd9e
+vf_pos       cda0   # dword, memory mode position
+vf_hdr       cda4   # 26-byte entry header buffer
+vf_size      cdbe   # dword unpacked size
+vf_bank      cdc2   # bank name (Pascal string)
+vf_open      ced0
+vf_disk      ced1
+# graphics unit (00EC)
+pal_work     939c   # working palette (768)
+pal_cur      969c   # palette being faded (768)
+pal_file     c90e   # palette loaded from a PCX (768)
+pcx_now      04fd   # upload the PCX palette at once
+cyc_on       c8dc   # palette cycling enabled
+bank_fn      c8de   # far ptr: SVGA bank select
+page_fn      c8e2   # far ptr: SVGA page
+cfg          d0c6   # HARRY.CFG (53 bytes)
+# input unit (006E) / keyboard (00D5)
+inputs       81ee   # L R U D fire thrust +2
+keysnap      81f6   # 256
+keys         8f0a   # 128 key counters (ISR)
+# timer ISR (001D)
+isr_count    01d6
+isr_busy     01da
+isr_ticks    01d8
+tick_count   0500
+music_fade   04f6   # fades also fade the music volume
+# sound (0170)
+snd_rate     cc4a   # mixing rate (0 = no SB)
+music_vol    cc16
+music_handle 0e98

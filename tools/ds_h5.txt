@@ -1,0 +1,64 @@
+# HARRY5 DGROUP variables: offset name  # notes
+0006 dbg06
+0112 map_bgmode        # GMF flags byte (0 parallax)
+0553 cfg_f72a_copy
+055e cam_x             # = player_x - 0x90
+0560 cam_y             # = player_y - 0x34
+18f7 frame_flag18f7
+1c23 quit_session
+33a4 map_pal           # 768 bytes
+3bce actors            # [111] x 128 bytes, slot 0 unused? GMF actors start at slot 1 (3c4e)
+3c42 fgmap_ptr         # far ptr (= f2fc)
+3c46 tiles_ptr         # far ptr (CHR loaded into gfx buffer f2e6)
+734e player            # [26] x 128? slot0 = player: +1 x, +3 y
+734f player_x
+7351 player_y
+8050 tileflags         # 256
+8152 map_w
+8154 map_h
+9890 lvl_timer         # longint, init 600
+989a cfg_f728_copy
+989c player_health?    # init 100
+989e weapon            # 1 flamethrower .. 6
+989f ammo6
+98a0 ammo3
+98a1 ammo2
+98a2 ammo4
+98a3 ammo5
+98a4 fuel?             # init 100
+98aa dying
+98ac player_state      # 0 normal, 7, 10, 11, 12, 15..22
+ac5c in_up
+ac5d in_down
+ac5e in_fire
+ac5f in_thrust
+f2cc map_unk10         # 10 bytes from GMF
+f2d8 vga_bank_fn       # far proc ptr
+f2dc vga_page_fn       # far proc ptr
+f2e2 screen_buf0       # far ptr 64K
+f2e6 screen_buf1       # far ptr 64K (also holds CHR tiles at map load)
+f2f2 bgmap_seg         # segment of bg layer (w*h)
+f2fc fgmap_seg         # segment of fg layer
+f718 cfg               # HARRY.CFG 53 bytes
+f721 cfg_svga
+f72b cfg_mission
+f72c cfg_zone
+f74b cfg_turbo
+f74e top               # HARRY.TOP 100 bytes
+ac5a in_left
+ac5b in_right
+ac62 keysnap           # copy of key table used by next poll
+b988 joy_state         # 8 bytes
+b9aa gamedir           # string: directory prefix
+f832 keytab            # 128 key counters (ISR)
+f933 last_scan
+f934 keys_held
+0fec demo_play
+c396 frames            # 21-byte frame descriptors
+ba12 tile_opaque       # 256 flags
+8156 actor_iter
+99ba last_spawn
+054e touched_actor
+0eb2 dac0_flash
+0ec4 tick_count        # incremented by timer ISR; frame waits for >= 2
+054a frame_counter

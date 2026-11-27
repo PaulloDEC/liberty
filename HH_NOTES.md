@@ -1,0 +1,366 @@
+# Halloween Harry / Alien Carnage decompilation notes
+
+Version: freeware "Alien Carnage" (ver acs 1.0, May 2007 release incl. DOSBox-team patch).
+Status marks: [V] verified by test, [D] from docs (ModdingWiki), [R] read from code, not yet tested, [?] guess.
+
+## 1. Files and hashes
+| File | Size | SHA1 | Role |
+|---|---|---|---|
+| CARNAGE.EXE | 9968 | c32b4439e27a792db2a2302bcee9b4ee3f60592d | TP7 launcher / scene sequencer |
+| HARRY0.-0 | 24000 | c11ee4cea42ffc531666ce56c544a99cce23a245 | setup (keys, joystick, sound) |
+| HARRY1.-0 | 17680 | 4639f8306a9444aa6fe7a80e8d0bf83d78edefca | startup checks + banner/settings |
+| HARRY2.-0 | 32896 | 22a25953193aa13fd88dbb61b0bd2218d2813fca | Continue screen |
+| HARRY3.-0 | 37680 | 605539b00176463a04d3f9a1f09c840c0e1989b3 | end-of-mission dialogue |
+| HARRY4.-0 | 29312 | a206173f433c320676e9155b2af1ecce80f2bb9c | ? (boom3.4bt, clear.mod) |
+| HARRY5.-0 | 110272 | d1f8afe6bb9c137a048d9fd519c1dcaec4347b4f | GAME ENGINE |
+| HARRY7.-0 | 18096 | 23fa8fab71cab78b658ff47b7de0c71ddb9c3df9 | high score table |
+| HARRY8.-0 | 36320 | 3aa725fe94d6271d8eb4f5ce349ef1a61f03c748 | game over / name entry |
+| HARRY9.-0 | 40592 | 638311d2dfd75f504990676b56d2198cc790d4af | main menu, help, ordering |
+| HARRY10.-0 | 33488 | b8b837376cc8e0e8b8b4326370918742de99d26f | end-of-level elevator tally |
+| HARRY11.-0 | 28064 | 1b6634be64f97ad909428a72057b12f047a3589f | mission / difficulty select |
+| HARRY13.-0 | 30560 | 5f58faf222b71fe69b70da4a731de6e0a02c10e0 | logos (Apogee, SubZero, IBI) |
+| HARRY14.-0 | 37776 | 62e2c4d6... see sha1sum | intro cutscene |
+| HARRY15.-0 | 33184 | 1523c6a12ebcc70ff77a1d58878df1a2e4664faa | credits |
+| HARRY99.-0 | 22896 | f341f8e18901a9d6dbcd7bd57f8cfa2d29bff7a9 | ending |
+| HARRY.-0 | 1977013 | 2ba04ff4cec3ae3a6e8a0debcac036780807c940 | BNK archive, 88 files |
+| MAPS.-0 | 115023 | 16b375efbe0c8aefe1c1cefa4875d4b1591d0944 | BNK, 20 GMF maps |
+| INTRO.-0 | 292702 | 75a4c0464f37f7c4144ce9566e5808587a4b70d6 | BNK, intro assets |
+| ORDER.-0 | 19813 | 192eb81f89e6640ae73e3971d9842188525c4072 | BNK, help/order text |
+| SFX.-0 | 26540 | 685db53c00f4dec0dd3cf89862c54c1295f117ed | BNK, 23 .4BT samples |
+| HARRY.HSB | 462848 | 1394c57f96ce9a3cd630bc58bd737d0006c39a30 | 467 sprites |
+| DT.1-4 | | | demo input recordings [?] |
+| REGEND.SCR | 4000 | | 80x25 text screen shown on exit |
+harry6.-0 and harry12.-0 are referenced by CARNAGE (menu exit codes 4 and 5) but not shipped.
+
+## 2. Archives (BNK) [V]
+Entry: `"\x04-ID-"`, len byte, name[12], u32 packed, u32 unpacked, data. All entries compressed with
+PKWARE DCL implode; port/src/dcl.c decompresses all 172 entries to exact sizes. Game also writes
+temp files ".$$$" while extracting (seen in emulator) [R].
+
+## 3. Asset formats
+- PCX 320x200x8 + palette [V]. ICO/BBK/JFT: (u16 w, u16 h, w*h bytes)* [V].
+- CHR: 255 tiles 16x16 raw [V]; tile byte 255 = empty [V].
+- HSB: (u8 a, u8 b, u16 c, u16 w, u16 h, data)*, 467 sprites [V decode]; a/b/c meaning TODO.
+- GMF: header 0x11"SubZero Game File", u32 0, u16 startX, u16 startY (tiles), u16, u8 flags (bg mode),
+  pal[768] (6-bit), tileflags[256], unk[10], u16 nActors, actors[n*128], u16 w, u16 h, bg[w*h], fg[w*h] [V].
+  unk10 bytes per mission: M1 "57 50", M2 "53 50", M3 zero, M4 "57 50 5f 5a"/"57 50 5f 58".
+  M4Z1-3 have nonzero u32 at +18 and u16 at +26.
+- DLG, INS: text scripts [D].
+- TOP: 5 x (len, name[10], u32 score, u8 level, u32 ?) = 100 bytes [D].
+
+## 4. Executables [V]
+All modules: Turbo Pascal 7 ("Portions Copyright (c) 1983,92 Borland"), real mode, {$G+} (enter/leave,
+push imm), {$R+} in places (range-check calls), 386-aware LongMul/LongDiv in System.
+Each module = main program at seg 0000, units, System last, DGROUP after.
+Modules pass state through files: HARRY.CFG (53 bytes), HARRY.TOP (100 bytes), harry.$$$ (resume
+state) and the DOS exit code.
+
+### 4.1 CARNAGE.EXE flow (s0000_07a6) [R]
+1. Read CFG/TOP; if missing create defaults (keys 4B 4D 48 50 38 1D; hiscores ROBERT 50/1.5, STEVEN 40/1.4,
+   TONY 30/1.3, JOHN 20/1.2, DARREN 10/1.1), set "first run" flag.
+2. Param flags: SLOWPAL, DEMOONLY, SHWR (shareware mode), SKIP, /C.
+3. run harry1 (args passed through). If first run or /C: harry0 -RUN (setup).
+4. Unless SKIP: harry13 (logos), harry14 -RUN (intro, s0000_01fe), s0000_028b (harry15 / seb7.mod).
+5. Loop: harry9 (menu) -> exit code: 0/1 s0000_03f7(n) (play), 2 harry0, 3 harry7, 4 harry6, 5 harry12,
+   6 quit (text mode, REGEND.SCR / SHWREND.scr), 100 s0000_028b.
+Exec helper s0000_011e appends " -RUN" (or " -RUN SHWR"); exit code 0xFF/0xFE = abort.
+
+### 4.2 HARRY.CFG (53 bytes; HARRY5 loads it at DS:F718) [R]
++0x03 f71b ? (default 1, sound related), +0x09 f721 SVGA paging (0 Tseng, 1 Trident, 2 off),
++0x0A f722 =100, +0x10 f728 word =20, +0x12 f72a =2, +0x13 f72b mission (1-4), +0x14 f72c zone (1-5),
++0x1D =2, +0x28 =1, +0x2A..+0x2F key scancodes L R U D fire thrust, +0x33 f74b turbo, +0x34 f74c.
+f74d = set to 1 if CFG read failed.
+
+### 4.3 HARRY5 unit map (segments in unrelocated image) [R]
+| seg | size | role |
+|---|---|---|
+| 0000 | 4610 | main program: session (s0000_4345), frame (s0000_230d), HUD, shop, save/load, demo |
+| 0461 | 20 | tiny unit (init only) |
+| 0463 | be80 | engine: actors (dispatcher s0463_b1aa), physics, collisions, rendering helpers |
+| 104b | 1c0 | input (keyboard/joystick abstraction) |
+| 1067 | 4b0 | mouse (INT 33h) |
+| 10b2 | 150 | joystick (port 201h) |
+| 10c7 | 310 | palette, init (harry1.jft) |
+| 10f8 | 2450 | graphics: off-screen buffers (2x64K at f2e2/f2e6), frames (harry.hsb), icons, fonts, PCX, VGA |
+| 133d | b10 | Sound Blaster digital (22Eh) + Real48 math |
+| 13ee | 9c0 | 4MD music player |
+| 148a | f0 | DMA controller |
+| 1499 | 30 | PIT programming |
+| 149c | 150 | CFG/TOP load (s149c_0014) |
+| 14b1 | 170 | keyboard ISR (port 60h) |
+| 14c8 | 140 | ? (called after bank reads) |
+| 14dc | 1730 | bank file access (harry.-0 / maps.-0 ...), PKWARE DCL explode |
+| 164f | 180 | error message box |
+| 1667 | 620 | TP Crt |
+| 16c9 | 90 | DOS memory helpers? |
+| 16d2 | 1630 | TP System |
+DGROUP = 1835. Unit groups shared with other modules: see work/units.txt (fuzzy mnemonic matching).
+
+### 4.4 HARRY5 main flow [R]
+- main: unit inits, s0000_4493: if ParamStr(1)='*DEMOSAVE*' create DT file; if [fec] (demo playback) load from
+  harry.$$$ (BlockRead whole file into DS:1C2E); s0000_4455 loads harry.hsb, font-d.fnt, alien.ICO, sfx.
+- session s0000_4345: s0000_32a8 load map (maps.-0 MxZy.gmf + missionN.chr), start music
+  zone-Na/b/c.4md (13ee_04af), SB init, s0000_2e00 mission start screen (mission%d.pcx, wait key),
+  loop { s0000_230d (tick); s0463_b1aa (actors); if turbo [f74b]: again; s0000_3e7a; s0000_408c; ... }
+  until [1c23].
+- Actors: DS:3BCE + i*128 (i from 1), type byte at +0; dispatcher calls generic behaviours with params
+  (s0463_10ec walker with 11 args, s0463_1e45 with 4 args, ...).
+- Video: mode 13h, renders into RAM buffers then copies; [f2d8] SVGA bank select, [f2dc] CRTC start.
+
+## 5. System RTL (TP7) names
+See port/tools/names_h5.txt.
+
+## 6. Emulator harness (port/tools/pcemu.py) [V]
+Unicorn-based DOS PC: MZ loader + PSP/env, INT 21h subset incl. EXEC/exit codes, INT 10h/16h/1Ah/33h,
+PIT IRQ0 at programmed rate, keyboard IRQ1 via port 60h, mode 13h + DAC, 3DAh by virtual time.
+Runs CARNAGE.EXE -> harry1 -> harry13 -> harry14 unmodified, and HARRY5 directly ( -RUN) into gameplay.
+Lessons:
+- Unicorn keeps stale translated blocks after uc.mem_write over old code: call ctl_flush_tb() after
+  loading a program (EXEC reuses memory). Symptom looked like "IP in the middle of an instruction".
+- Default INT 9 stub must send EOI or the PIC blocks IRQ0 (Crt init waits for BIOS tick change).
+- The environment block must be allocated before the program (maxalloc FFFF takes all memory).
+- Hooks added mid-run miss already-translated blocks unless ctl_flush_tb() is called.
+
+## 7. Port architecture (port/src) [V]
+- Real-mode memory model: `uint8_t MEM[1MB+64K]`, DGROUP at segment DSEG; heap blocks in MEM too.
+  Named DS variables are macros over B()/W()/I()/DW() (h5vars.h). Far pointers resolve with FP().
+  This keeps the resume file (raw DS dump) and all heap pointers identical to the original.
+- TP7 heap manager ported exactly (sys.c tp_getmem/tp_freemem/tp_maxavail): identical pointers,
+  so the on-demand sprite cache (incl. round-robin eviction) matches byte for byte.
+- Platform effects via hooks (NULL in tests): e_sample_hook (SB samples), e_dac_hook/g_dac_hook,
+  g_vsync_hook, kb_emergency_exit_hook, tp_runerror_hook.
+- Unit files: engine.c (seg 0463), game.c (seg 0000), gfx.c (10f8), input.c (14b1/104b), sys.c
+  (System RTL), files.c (data files), dcl.c (archives), vf.c (bank unit 14DC: entries are exploded
+  into memory instead of the original's PARRY.$$$ temp file; DS:F9BA eof / F9DA size / FF28 kept),
+  tpreal.c (TP 6-byte Real mul/div/round transcribed from the RTL: HUD bars round like the original),
+  audio.c (4-channel Paula-style mixer + ProTracker replayer; see 7.2), h5boot.c (start-up image),
+  sdl_main.c (SDL2 platform), testsupport.c (e2e test only).
+- Blocking UI (Y/N prompts, "Ready", pause, save menu, help) keeps the original busy-wait loops;
+  each spin calls tp_idle() (platform: pump events, run due timer ticks, present).  Crt ReadKey /
+  KeyPressed / Delay, Halt, screen on/off, DAC, sound and music are hooks.
+- DAC shadow g_dac[768] (gfx.c): every palette write goes through it; INT 10h/101Bh grey-scale
+  (monochrome CFG option) and the read-back are served from it.
+
+### 7.1 Start-up (h5boot.c) and platform (sdl_main.c)
+- h5_boot(): the user's HARRY5.-0 image is relocated to load segment 0114h in MEM exactly like the
+  reference runs (DGROUP 1949h), heap HeapOrg = HeapPtr = FreeList = 2D3C:0000, HeapEnd = A000:0.
+  No game data is compiled in: tables/typed constants come from the user's own executable.
+- m_main() (s0000_45aa) runs the module; Halt -> longjmp back to main() with the exit code.
+- Timer ISR (e_timer_tick) runs at 1193182/21845 Hz = 54.6 Hz from real time inside idle/delay;
+  the 27 Hz frame rate follows from the original's wait for 2 ticks.  Presentation at most 70 Hz.
+- Keyboard: SDL scancodes -> PC set-1 (E0 prefix for extended keys) into kb_isr; key repeat is
+  passed on as typematic make codes (the game counts them).  While the game hands INT 9 back to
+  the BIOS (prompts) a BIOS key queue serves ReadKey.
+- Controller: d-pad/left stick -> the CFG direction keys, A fire (Y in prompts), B thrust (N),
+  X next weapon, Y Enter, Start Esc, Back pause, shoulders look up/down.  Joystick (port 201h)
+  reports "absent".
+- Aspect: 320x200 shown at 4:3 (320x240 logical) unless --nocorrect; Alt+Enter fullscreen.
+- Automation: HH_FRAMES, HH_SHOT (PPM screenshots), HH_KEYS ("frame:+sc", "@ms:+sc").
+
+### 7.2 Sound (from unit 133D/13EE reading)
+- Music .4MD = plain ProTracker "M.K." MOD (song name still "sewer1.mod" etc.); music names in the
+  table at DS:000A + 13*i end in ".mod", 13ee_04af swaps the extension for "4md".  Only with SB
+  (CFG device 2 = 16384 Hz mixing, 3 = 8192 Hz).
+- Effects .4BT: 4-bit samples, two per byte, high nibble first, XOR 80h -> signed.  s133d_0436
+  starts one on mixer channel 2 or 3 (the e_sound channel argument), so effects interrupt the
+  music on those channels; pitch argument -12..+12 indexes the Amiga period table at DS:0FE4
+  (C-2 = 428 at offset 0).  "Music off" (M) mutes channels 0 and 1 only.  DS:F610 = music volume
+  (faded to 0 by the screen wipe).
+- sbmix.c is a transcription of 133D/13EE (tests/t_sbmix.py: every song, random effects, mutes
+  and volume changes, compared byte for byte with the original's DMA blocks).  Findings:
+  - .4MD samples are 4-bit too (n & F0h, n << 4), optionally halved (HARRY5, HARRY9, HARRY14);
+    periods become note numbers -12..23 by exact lookup (finetuned periods: no note).
+  - Rate 1e6 / (1e6 / 16384) = 16393 Hz (CFG 2) or 8196 Hz (3); block Round(rate / 50) = 328 /
+    164 samples, one replayer tick per block; 8.8 steps, the fraction restarting each block.
+  - Effects implemented: 1, 2, 3 (a note with an instrument still retriggers), 5 (porta part +
+    volume slide), A, B, C (no clamp), D (ignores the row), F (any value is the speed).
+  - Mixing: (sample * (vol * F610 >> 8)) >> 8 per channel, 8-bit wrapping sum; F610 scales the
+    effects too.  Muted channel 0 writes silence and drops its sample; a muted channel 1-3 is
+    skipped but gets the previous channel's offset/end (BX/AX) stored: unmuted later, it plays
+    its own sample from someone else's position (can read past it, even into the DMA buffer).
+  - Effects (.4BT) play 16 bytes past their data (heap memory; the port: silence) and the last
+    byte keeps its XOR-less value.
+  - Original output: the 8-bit stream linearly resampled; Enhanced: same replayer, mixed at the
+    device rate with interpolation (sb_hq).
+- PC speaker (CFG 0): e_speaker_tick -> Crt Sound (1234DDh / Hz) -> a square wave in sbmix.c.
+  The front-end programs' speaker sequencer and sound script (timer unit) are dead code: no
+  module starts them (script count 0 in the data segment, no caller of the play routine).
+
+## 8. Differential testing (port/tools/h5test.py, port/tests/) [V]
+- Snapshot: HARRY5 run under pcemu to gameplay frame N (entry of s0000_230d), whole 1 MB saved.
+- Orig.call(seg, off, args): TP-style far call from the snapshot, IF=0, stack anchored at snapshot SP.
+- Port: libh5.so via ctypes, MEM/DSEG shared; compare all conventional memory except the stack.
+- Loader tests compare only the loaders' outputs where the original's temp files, TP FileRec
+  handles and freed scratch memory differ by design (actor_common: bank-unit privates and FileRec
+  variables excluded; memory above HeapPtr and slack of paragraph allocations not compared).
+- End to end (t_e2e.py): HARRY5 runs in demo mode in the emulator; at every pass of the session
+  loop (0000:43E4) the whole memory is taken, and the port's loop body (testsupport.c
+  ts_session_step) must turn frame k into frame k+1 given the same number of timer interrupts
+  (placed before/after the tick reset as in the original).  All four demos run to their end
+  bit-exact (655 + 780 + 1166 + 859 frames).  t_e2e_play.py does the same with random keyboard
+  play (deaths, respawns, game over included); frames with more than 4 interrupts (fades, the
+  level intro) are resynchronised instead of compared.  Long runs: run_e2e.sh.
+- run_all.sh runs every test file.  Harness bugs found: stack drift between calls (fixed by anchoring),
+  3DAh retrace must toggle per read inside a single call (fast_retrace).
+
+## 9. Original quirks found (all reproduced in Original mode)
+| Quirk | Where | Note |
+|---|---|---|
+| Word access at seg:FFFF writes byte at seg*16+10000h | tile blitters (negative y) | overruns 1 byte into the next heap block (DOSBox does the same) |
+| Empty Pascal string drawn as 65536 chars | g_text (s10f8_21d2) | do-while on CX |
+| Sprite width 1 draws 65536 words per row | g_sprite (s10f8_1983) | do-while on CX; 1x1 frames presumably never drawn |
+| No horizontal sprite clipping | g_sprite | overflow lands in the 120-px right margin of the 408-wide buffer |
+| Input mapping reads the previous poll's key snapshot | in_poll (s104b_000d) | one extra frame of input latency |
+| Key table holds counters, not flags (typematic increments) | kb_isr | |
+| Jetpack moves sideways 1 px per step for max(|dx|,|dy|) steps | m_state_jet | fast climb = fast drift |
+| Frame logic at 27 Hz: 54 Hz PIT, wait for 2 ticks, no catch-up | s0000_3e7a | turbo = 2 logic ticks per render |
+| Type 46h init clears an old companion only if it sits in the last slot (6Eh) | e_boss_46 | loop tests a fixed address |
+| Several kill sequences re-read +2Ch after spawning the explosion into the freed slot | e3f_kill_ts | score bonus can come from the new record (0) |
+| Type 3Bh/49h: a hit with health > 0 never sets the invulnerability timer | e_boss_spit/e_boss_throw | player can be hit every frame |
+| Type 3Fh/40h-42h/44h/4Eh-52h contact damage ignores `dying`/invulnerability | various | |
+| Camera adds DS:0002 to cam_y when cam_y+[2] > 0 (cam_y treated as unsigned) | m_camera | DS:0002 is 0 on all maps seen so far |
+| SVGA builds double-buffer in two 64K banks (CFG F721 = 0 Tseng, 1 Trident); 2 = plain VGA | g_vga_bank/page | port presents one buffer |
+| Radio message: an empty line in state 3 draws 65536 characters of whatever follows the string | m_hud_message | undefined (stack garbage), not compared |
+| HSB descriptor words +09h/+0Bh are filled from an uninitialised local | g_load_frames | unused; port writes 0 |
+| g_bigtext with x or y > 7FFFh: {$R+} range check -> runtime error 201 | g_bigtext | reproduced |
+| Save menu: unused bytes after a slot name are stack garbage in slot.N | m_save_menu | port writes 0 |
+| Help screen (F1) loads gover.pcx then helpscr.pcx (first one wasted) | m_help | reproduced |
+
+## 10. Actor system (seg 0463) [R/V]
+- Dispatcher s0463_b1aa = e_update_actors(): for actor_iter (DS:8156) = 1..110 call the handler
+  by type (the switch in engine.c is the complete type table), then refresh +1Fh/+21h from the
+  frame (skipped for 0Fh/31h/32h/38h; empty slots are refreshed too).  Second loop over shots
+  1..25 for types 10h, 7, 8, 25h, 27h, 2Eh, 33h, 37h.
+- Bosses: 3Ah (+3Bh spit), 3Dh (+3Eh bomb), 48h (+49h throw), 46h (+47h orbiting companion);
+  each takes damage only on every 12th hit (5th for the first) and ends the level via DS:054D.
+- Record fields: +0 type, +1 x, +3 y, +7 vx, +0Bh frame, +0Dh state, +10h mirror, +11h flash,
+  +12h health (signed byte), +13h frame counter, +1Fh w, +21h h, +23h hidden, +24h timer,
+  +26h flag, +28h init flag, +2Ah move divider / fall speed, +2Ch score value, +2Eh damage.
+- Player: health 989Ch, invulnerability 9898h, score 98A6h (longint), fuel 98A4h, lives 0553h,
+  difficulty 055Ch (signed: <0 easy, >0 hard).
+- Collision: frame bbox bytes (+0Dh..+10h of the frame descriptor), unsigned comparisons.
+
+## 13. Front-end programs (fe.c + harryN.c) [V]
+Each program is booted from its own image (fe_boot, load segment 0114h) with a per-program
+`fe_module` layout (DGROUP, System vars, unit variables, timer-ISR fields); the shared units are
+the HARRY5 ports (g_*, vf_*, in_poll, m_load_cfg / m_save_cfg) driven through `U`, plus fe.c
+helpers (fades, music, boxes, masked blit, BBK loader, Val, SFX hooks).  modules.c dispatches by
+file name (FE_PROGS table); unported names fall back to stand-ins.
+
+Test: tests/t_fe.py runs the original in the emulator and the port through mod_exec and compares
+the sequence of distinct visible states (VRAM page 0 + DAC + text buffer).  Sample points: CRT
+Delay entry, the heads of the key-polling busy loops (FE_WAIT_WHILE / FE_POINT in the port),
+every retrace start (the emulator gives one retrace per frame) and every full-palette upload.
+Keys are written straight into the key table / snapshot / keys-held / last-scan (or the BIOS
+buffer) at a state index, n states after the previous key (rtap), or once the screen has been
+still for 200 samples (taps / bk(-1,..)).  TS_DUMP=dir dumps every state; tools/fe_dump.py
+compares two.  Exit code and HARRY.CFG / HARRY.TOP must match too.
+
+| Program | Port | Notes |
+|---|---|---|
+| HARRY0 setup | harry0.c | BIOS keys; joystick always "not detected"; BLASTER from h0_blaster_hook (none) |
+| HARRY1 start-up | harry1.c | text mode; INFO; SB via fe_sb_probe_hook; quirk: INFO with SB port 0 hangs in the original (port stops) |
+| HARRY2 continue | harry2.c | |
+| HARRY7 hi-score (old) | oldbank.c | old bank unit (separate FAT file): always "FAT missing", exit FFh; unreachable |
+| HARRY9 menu | harry9.c | help (ORDER.-0 scripts), hi-scores, adverts, restore; ReadLn keeps the LF of LF-only lines |
+| HARRY10 elevator | harry10.c | for-downto counters run count+1 times; score shown as its low 16 bits |
+| HARRY11 new game | harry11.c | the 65535-pass busy count after a move is skipped (no visible effect) |
+| HARRY13 logos | harry13.c | |
+| HARRY99 tease (old) | oldbank.c | as HARRY7; never run by CARNAGE |
+| HARRY3 briefings | harry3.c + dlg.c | dialogue player shared with HARRY14 (DS-address table `dlg_cfg`); 200 lines of 160 chars; RandSeed 1000 |
+| HARRY4 mission end | harry4.c | ROB animation; random boom flash, CRTC start 0F0h shake (M1-3) — the CRTC start is part of the observed state |
+| HARRY8 game over | harry8.c | name entry, table; zoomed blit with row skew |
+| HARRY14 intro | harry14.c + dlg.c | INTRO.-0; 70 lines of 122 chars; 286 code; holding space skips the frame waits |
+| HARRY15 credits | harry15.c | music file = ParamStr(1); credits unroll one buffer row per ms (loop bound is the width, sic) |
+
+Dialogue script (HARRY3/14, dlg.c): first char = command (S picture, C pcx at x y, A ROB, -/* Diane,
++/ Harry, } king, = caption, Pn wait, In face, L talk, ' comment); every line loses its last char
+(the ';'), lines longer than the block size lose a real character instead.  Mouth pictures per
+letter from tables at DS:0002 / DS:001C; Random(30)==0 blinks (eye table DS:002D).  Waits are
+ms/10 retraces; a held space skips them (fast-forward).
+Emulator: a BIOS keyboard poll on an empty buffer ends the time slice (idle_stop) and is sampled
+at most once per emulated ms — otherwise HARRY0's ReadKey loops took hours.
+
+Quirks: HARRY9's advert "page shown" variable starts uninitialised and holds 1 in the reference runs, so
+choosing Ordering Info leaves the menu on screen until a key (port: the same); menu box
+timing depends on CPU speed vs retrace length (port: one step per frame).
+
+## 11. Progress log
+- Ported+tested: engine leaves (spawn, solid/tile, touches, walk, on-screen, draw passes, sound),
+  gfx (tiles, layers, present, frame cache, sprite, icon, text, rects, palette, fade), input, heap,
+  player states 0,7,0Ah,0Bh,0Ch,0Fh,10h,11h, conveyors, weapon cycling/fire, collision helpers,
+  message box/line, generic enemies 10ec (walker), 1e45 (brute), 1999 (static), handlers 0Ah,
+  17h, 18h, shot 07h, Bresenham helpers.
+- Also ported: handlers 11h, 14h, 1Bh, 1Dh, 1Eh, 23h, 24h, 28h, 29h, 2Ah, 2Bh, 2Ch, 2Dh, 2Fh,
+  31h, 32h, 4Bh; shots 10h, 2Eh, 33h, 37h.  Coverage: 9,240 / 35,315 HARRY5 instructions (26%,
+  excluding TP System/Crt); 79 test groups, 18,534 differential cases, 0 failures.
+- Original undefined behaviour: s0463_1cc3 reads two uninitialised locals (stack garbage from the
+  previous handler at the same depth); modelled as persistent statics e_1cc3_prev_dx/dy.
+- Quirk: type 31h shootable trigger subtracts the shot's slot number instead of its damage.
+- Milestone 2 (2026-11-23): ALL actor/shot handlers and the dispatcher b1aa ported; player tick
+  s0000_230d with camera, shop (15h), lift (16h) and death states 12h-14h; m_exit (s0000_0000,
+  CFG/TOP save + halt hook).  Coverage 21,945 / 34,857 HARRY5 instructions (63%; tools/coverage.py),
+  ~130 test groups, ~34,000 differential cases, 0 failures.  Dispatcher test drops random actors of
+  every type into the gameplay snapshot and compares a whole logic pass.
+- Milestone 3 (2026-11-27): HARRY5 complete and running natively.  Render frame, in-game keys,
+  HUD (with TP Real rounding), radio messages, radar, level intro, map loader (all 20 maps),
+  session, demo record/playback, pause/quit, save menu, help, timer ISR + palette cycling, all
+  loaders on an in-memory bank layer, module start-up.  77% of HARRY5 instructions ported; the
+  rest is the SB/music drivers, mouse, Crt and RTL internals that the platform replaces.
+  End-to-end lockstep over all demos and random play: bit-exact.  SDL2 runner (sdl_main.c) with
+  audio (MOD replayer + effects), keyboard and controller; CMake build.
+- Milestone 4 (2026-11-28): CARNAGE and every front-end program ported (HARRY0-4, 7-11, 13-15,
+  99; section 13).  One executable runs the whole chain: start-up, logos, intro, menu, help,
+  high scores, restore, setup, difficulty / mission choice, briefings, the game, elevator tally,
+  continue, game over / name entry, mission-end animations, credits.  tests/t_fe.py: 50 scenarios
+  comparing every distinct screen state (VRAM + DAC + text + CRTC start) with the original under
+  the emulator, plus exit codes and HARRY.CFG / HARRY.TOP: all identical.  HARRY5 suite unchanged.
+- Phase 1 of Enhanced (2026-11-28): exact Sound Blaster driver (sbmix.c, t_sbmix.py 20/20) and
+  PC speaker; snd.c glue for HARRY5 and the front end (fixes: .4MD 4-bit samples, halving, the
+  in-game M (music on/off) key worked the wrong way round); harryport.ini settings (mode original /
+  enhanced, audio, window) with --original / --enhanced; game folder = the executable's folder
+  when the game is there; GitHub Actions (Windows via vcpkg, Linux with bundled libSDL2,
+  releases on v* tags); README-PLAYERS.txt.
+- Next: Phase 2 (display: DPI, high framerate with interpolation, run-ahead).
+
+## 12. Enhanced-port target (from Paul's "Lattice" feature list, 2026-11-27)
+Parity list for the Enhanced mode once the decompilation is complete; every feature switchable
+back to Original behaviour.  Harry-specific notes on what each needs:
+- Foundation: native C/SDL2 (done for HARRY5), differential harness (done), GitHub Actions
+  Windows+Linux builds with SDL2 bundled, find data next to the executable.
+- High framerate + run-ahead: logic stays 27 Hz (s0000_3e7a waits 2 ticks of 54.6 Hz); draw
+  between ticks interpolating actor/shot/player positions, camera (cam_x/cam_y, layer scroll incl.
+  the 1/4-speed parallax).  Run-ahead = run the next logic tick early (whole-MEM snapshot/restore
+  makes this cheap: the state is MEM + a few C statics).
+- 16:9: buffers are 408 wide already (screen_buf0 stride 198h) with a 320-wide view; widening
+  needs the view width constant, e_on_screen and the spawn/activation edges, camera centring
+  (m_camera: player_x - 0x90 + 0x12), and the HUD strip art (new side strips only).
+- HUD off: the HUD is drawn in VRAM rows 144-199 by icons/text; play area would grow to 200 rows
+  (camera offset 0x34 assumes 144 visible rows).
+- Display size, DPI awareness, Alt+Enter (partly done).
+- Audio: the original has PC speaker (CFG 0) and Sound Blaster digital (MOD player + effects,
+  CFG 2/3); no FM/MIDI music in this game, so the Music option is Off / Sound Blaster (and
+  speaker effects).  Port the 133D mixer exactly for Original mode.
+- Input: controller defaults (done, basic), full remap screens for keyboard and controller,
+  fixed menu navigation, reset to defaults.
+- Settings in the game's own menus (HARRY9 options / HARRY0 setup), new settings in a separate
+  text file so HARRY.CFG keeps its DOS layout.
+
+### Additions from Paul (2026-11-28)
+- Quicksave / quickload (hotkeys; separate from the five SLOT.n saves).
+- Branding switch: Halloween Harry vs Alien Carnage (supplied data is Alien Carnage).  Find
+  which files carry the logos / title art / name strings (title, menu, intro, credits, CARNAGE
+  text, end screens) and let the user choose; needs the Halloween Harry art from an original
+  release (to be supplied).
+- In-game configuration (HARRY0 setup / HARRY9 options) reformatted for controller-style
+  navigation and multiple pages of options (the original has one page).
+- Decaf Mode (most ambitious; optional, off in Original) — make play less twitchy:
+  - finer minimum step: a quarter tile instead of the current half-tile step;
+  - tunable (slower) running speed;
+  - a brief tap moves Harry (today a direction must be held for a moment, then may overshoot
+    by more than one step);
+  - launching the jetpack keeps horizontal momentum (today it stops him dead, then a sluggish
+    lift-off);
+  - easing / coyote time when the jetpack is released instead of an instant max-speed fall.
+  Likely touches the player tick (s0000_230d), walk/fall/jet states and the half-tile collision
+  assumptions; demos and Original mode must stay bit-exact, so it needs its own code paths.
