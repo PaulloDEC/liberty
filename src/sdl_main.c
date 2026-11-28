@@ -27,6 +27,7 @@
 #include "interp.h"
 #include "runahead.h"
 #include "wide.h"
+#include "menus.h"
 #include "h5boot.h"
 #include "vf.h"
 #include "carnage.h"
@@ -375,6 +376,23 @@ static void present(void)
             else wide = 0;
         }
     }
+    /* Enhanced menus: a widened picture behind the 320x200 screen (main menu) */
+    if (!wide && mn_wide_active && ws_shape && ws_w > 320 && !screen_off && ren) {
+        static uint32_t wpx[WS_MAXW * 200];
+        int ox = (ws_w - mn_wide_w) / 2, cx = (ws_w - 320) / 2;
+        for (int y = 0; y < 200; y++)
+            for (int x = 0; x < ws_w; x++) {
+                int sx = x - ox;
+                wpx[y * ws_w + x] = sx >= 0 && sx < mn_wide_w ? pal[mn_wide_px[y * mn_wide_w + sx]] : 0xff000000u;
+            }
+        for (int y = 0; y < 200; y++) memcpy(wpx + y * ws_w + cx, px + y * 320, 320 * 4);
+        if (!tex_ws || tex_ws_w != ws_w) {
+            if (tex_ws) SDL_DestroyTexture(tex_ws);
+            tex_ws = SDL_CreateTexture(ren, SDL_PIXELFORMAT_ARGB8888, SDL_TEXTUREACCESS_STREAMING, ws_w, 200);
+            tex_ws_w = ws_w;
+        }
+        if (tex_ws) { SDL_UpdateTexture(tex_ws, NULL, wpx, ws_w * 4); output(tex_ws, ws_w, 200); wide = 1; }
+    }
     if (ren && !wide) {
         SDL_UpdateTexture(tex, NULL, px, 320 * 4);
         output(tex, 320, 200);
@@ -607,6 +625,7 @@ int main(int argc, char **argv)
     ip_enabled = settings_high_fps(); ip_init();
     ra_enabled = settings_runahead(); ra_init();
     ws_shape = settings_widescreen(); ws_hud = hh_cfg.hud;
+    mn_init(settings_new_menus());
     m_fix_prompts = 1;                   /* (in both modes: the original's N never worked) */
     g_screen_hook = screen_hook;
     { extern int fe_clean_fades; fe_clean_fades = settings_clean_fades(); }

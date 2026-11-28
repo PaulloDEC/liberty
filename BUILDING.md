@@ -73,3 +73,9 @@ emulator harness; `port/tests/run_e2e.sh` runs the long end-to-end checks.
 `pip install pillow`) writes the game's pictures, tile sets, whole levels, sprites, icons, fonts
 and animations as PNG (indexed, with the game's palettes).  `--sprite-palettes` draws the sprites
 once per mission palette; `--raw` also unpacks every file in the banks.
+
+## Liberty's own art (new menus)
+The new menus need art made from the game's pictures, so it is not part of the source: put the
+PNGs (font_sheet.png + font.json, main_menu.png, main_menu_wide.png) in a folder and run
+`python tools/liberty_assets.py <that folder> <game folder>`; it writes <game folder>/liberty/.
+Without that folder the menus are the original pictures.

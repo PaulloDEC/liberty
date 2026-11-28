@@ -11,6 +11,7 @@
 #include "vf.h"
 #include "game.h"
 #include "fe.h"
+#include "menus.h"
 
 static const fe_module M = {
     .file = "HARRY9.-0", .dgroup = 0x0872,
@@ -403,6 +404,7 @@ static void back_to_menu(void)
 {
     screen(0);
     load_pcx("infocom.pcx");
+    mn_main_menu();                        /* Enhanced: the items as text */
     screen(1);
 }
 
@@ -417,7 +419,7 @@ void harry9_main(void)
     fe_music_load("ins.mod", 1);
     g_load_font(pstr("font-d.fnt"));
     /* s0000_1069 */
-    screen(0); load_pcx("infocom.pcx"); fe_fade_out(); screen(1); fe_fade_in();
+    screen(0); load_pcx("infocom.pcx"); mn_main_menu(); fe_fade_out(); screen(1); fe_fade_in();
     fe_snd_start();
     fe_music_play();
     B(M.music_vol) = 0xff;
@@ -440,6 +442,7 @@ void harry9_main(void)
         box(0);
         if (KS(0x48) | IN(2)) SEL = SEL > 0 ? (uint8_t)(SEL - 1) : 6;
         if (KS(0x50) | IN(3)) SEL = SEL < 6 ? (uint8_t)(SEL + 1) : 0;
+        if (choose() && (SEL == 1 || SEL == 3 || SEL == 4 || SEL == 5)) mn_wide_active = 0;   /* (another screen) */
         if (choose() && SEL == 4) { tp_release(0x18c0); help(); back_to_menu(); }
         if (choose() && SEL == 3) { tp_release(0x18c0); tp_mark(0x18bc); high_scores(); tp_release(0x18bc); back_to_menu(); }
         if (choose() && SEL == 5) { tp_release(0x18c0); adverts(); back_to_menu(); }

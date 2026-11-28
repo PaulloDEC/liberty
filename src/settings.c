@@ -21,7 +21,7 @@
 #include "settings.h"
 #include "files.h"
 
-hh_settings hh_cfg = { HH_ORIGINAL, -1, 0, 0, 1, HH_SHARP, 0, 1, -1, -1, -1, -1, -1, 1 };
+hh_settings hh_cfg = { HH_ORIGINAL, -1, 0, 0, 1, HH_SHARP, 0, 1, -1, -1, -1, -1, -1, 1, -1 };
 
 static const char *FILE_NAME = "harryport.ini";
 static const char *DEFAULT_TEXT =
@@ -58,7 +58,10 @@ static const char *DEFAULT_TEXT =
     "widescreen = auto\n"
     "# hud = on, off (the play area fills the screen), or overlay (play area to the bottom,\n"
     "#       HUD drawn over it)\n"
-    "hud = on\n";
+    "hud = on\n"
+    "# menus = new (menus written with real text, from the liberty folder when it is there) or\n"
+    "#         original (the DOS pictures); auto = new in enhanced mode\n"
+    "menus = auto\n";
 
 static char *trim(char *s)
 {
@@ -89,6 +92,7 @@ static void apply(const char *k, const char *v)
         else hh_cfg.widescreen = -1;
     }
     else if (!strcmp(k, "hud")) hh_cfg.hud = !strcmp(v, "off") || !strcmp(v, "0") ? 0 : !strcmp(v, "overlay") ? 2 : 1;
+    else if (!strcmp(k, "menus")) hh_cfg.menus = !strcmp(v, "new") ? 1 : !strcmp(v, "original") ? 0 : -1;
     else if (!strcmp(k, "aspect")) hh_cfg.aspect = strcmp(v, "square") != 0;
 }
 
@@ -140,3 +144,4 @@ int settings_runahead(void) { return hh_cfg.runahead < 0 ? hh_cfg.mode == HH_ENH
 int settings_text_screens(void) { return hh_cfg.text_screens < 0 ? hh_cfg.mode != HH_ENHANCED : hh_cfg.text_screens; }
 int settings_clean_fades(void) { return hh_cfg.fades < 0 ? hh_cfg.mode == HH_ENHANCED : hh_cfg.fades; }
 double settings_widescreen(void) { return hh_cfg.widescreen == -1 ? (hh_cfg.mode == HH_ENHANCED ? -2 : 0) : hh_cfg.widescreen; }
+int settings_new_menus(void) { return hh_cfg.menus < 0 ? hh_cfg.mode == HH_ENHANCED : hh_cfg.menus; }

@@ -1,0 +1,34 @@
+You do not have your BLASTER environment
+variable set or it is invalid.
+
+If you experience any problems with sound,
+please run the file HH-HELP.EXE for additional
+information.
+
+Sound Blaster
+PC Speaker
+No Sound
+
+Music
+Turbo mode
+
+Calibrate joystick
+Keyboard configure
+
+Enter Selection
+
+Easy
+Medium
+Hard
+
+Move
+Select
+Exit
+
+Play Game
+Resume Game
+Game Options
+High Scores
+Instructions
+Ordering Info
+Exit to DOS

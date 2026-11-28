@@ -424,6 +424,28 @@ timing depends on CPU speed vs retrace length (port: one step per frame).
   reproduced; not in the level art (BG 127 / FG tiles checked), not palette cycling (80..83
   greys), not the radar.  Waiting for details.
 - HH_TELEPORT=frame,x,y moves the player (tests).
+- 2026-11-28 New menus, first the main menu (menus.c; setting menus = auto/new/original):
+  Liberty's own art is read from <game folder>/liberty/ (tools/liberty_assets.py makes it from
+  Paul's PNGs; derived from game art, so never in the repo): menufont.jft (font levels 1..n,
+  brightest first; colours chosen when drawing), mainmenu.pcx (wordless 320x200),
+  mainmenw.pcx (widened, 428 wide, the 320 picture at x 54).  HARRY9 still loads INFOCOM.PCX
+  (palette, fades unchanged), then mn_main_menu covers it and writes the items at x 120,
+  cell top 43 + 15i (matched against the original: same rows as the selection box); white =
+  FEh/FDh, "Ordering Info" yellow = 14h/09h (the original's body / mid edge shade); "Exit to
+  DOS" is now "Exit Game".  Letter spacing is the font's 1 px; the painted original mixed 1 and
+  2 px.  In widescreen present() puts the 320 screen over the widened picture while
+  mn_wide_active (set by mn_main_menu, cleared when the menu opens another screen and by
+  mod_exec).  Paul's first sheet had 1-4 in cells ' '..'#' and ! : in '+' '/'; moved.
+- Menu font (Paul's idea): the main menu / set-up / ordering screens are flat pictures (text
+  painted in; HARRY9 only draws the selection box, HARRY0 the option squares).  tools/font_rip.py
+  cuts a montage of that painted text (Paul's, with transcript) into glyphs: 8-connected pieces,
+  dots joined, touching pairs (Yo, fo, fi) split where widths agree best with each letter's
+  usual width; baseline per line from letters without descenders; variants split into shape
+  (letter pixels = brightness >= 60% of the glyph's brightest) / edge (dark edge pixels) /
+  colour; all glyphs mapped by brightness rank onto 'e''s shades.  46 characters, 2 with a
+  second shape (a: closed form in Play/Resume Game; f: before i).  Sheet (16x6 cells from ' ')
+  + font.json in assets/menufont; `font_rip.py build <dir>` makes FONT.JFT (HARRY1.JFT format)
+  from an edited sheet.
 - Next: Phase 4 (input remap, controller menu navigation, multi-page in-game config).
 
 ## 12. Enhanced-port target (from Paul's "Lattice" feature list, 2026-11-27)

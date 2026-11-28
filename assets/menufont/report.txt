@@ -1,0 +1,89 @@
+characters found (46): ,-.ABCDEGHIKLMNOPRSTXYabcdefghijklmnoprstuvwxy
+missing printable ASCII (48): !"#$%&'()*+/0123456789:;<=>?@FJQUVWZ[\]^_`qz{|}~
+letter gap 1 px, space 6 px, ascent 9, descent 2
+colours: those of 'e' (2 shades); recoloured to match by brightness: -ABCDEGHKLMNOPRSTXbcdgjkmu
+
+Characters seen in more than one form.  'shape' = the letter itself differs; 'edge' = same
+letter, different dark edge pixels; 'colour' = same pixels, other colours (a palette swap).
+Pictures in variants/: one per different set of pixels, numbered as below.
+  '.' (3x): colour variants
+      1: shape 1, 3x, lines [2, 4, 5], 2 colouring(s)  <- used
+  'B' (2x): colour variants
+      1: shape 1, 2x, lines [1, 6], 2 colouring(s)  <- used
+  'C' (2x): colour variants
+      1: shape 1, 2x, lines [7, 11], 2 colouring(s)  <- used
+  'E' (8x): colour variants
+      1: shape 1, 8x, lines [1, 4, 13, 14, 19, 26], 6 colouring(s)  <- used
+  'H' (5x): colour variants
+      1: shape 1, 5x, lines [4, 16, 23], 3 colouring(s)  <- used
+  'I' (3x): colour variants
+      1: shape 1, 3x, lines [3, 24, 25], 3 colouring(s)  <- used
+  'L' (2x): colour variants
+      1: shape 1, 2x, lines [1, 4], 2 colouring(s)  <- used
+  'M' (3x): colour variants
+      1: shape 1, 3x, lines [9, 15, 17], 3 colouring(s)  <- used
+  'O' (3x): edge variants, colour variants
+      1: shape 1, 1x, lines [22], 1 colouring(s)
+      2: shape 1, 2x, lines [25, 26], 2 colouring(s)  <- used
+  'P' (3x): colour variants
+      1: shape 1, 3x, lines [4, 7, 20], 3 colouring(s)  <- used
+  'R' (2x): edge variants
+      1: shape 1, 1x, lines [1], 1 colouring(s)  <- used
+      2: shape 1, 1x, lines [21], 1 colouring(s)
+  'S' (8x): colour variants
+      1: shape 1, 8x, lines [1, 6, 7, 8, 13, 18, 23, 26], 6 colouring(s)  <- used
+  'T' (2x): colour variants
+      1: shape 1, 2x, lines [1, 10], 2 colouring(s)  <- used
+  'a' (20x): 2 shapes, colour variants
+      1: shape 1, 17x, lines [1, 2, 3, 4, 5, 6, 7, 11, 12, 14, 16, 22], 3 colouring(s)  <- used
+      2: shape 2, 3x, lines [20, 21], 1 colouring(s)
+  'b' (5x): colour variants
+      1: shape 1, 5x, lines [2, 3, 10, 11, 12], 2 colouring(s)  <- used
+  'c' (8x): edge variants, colour variants
+      1: shape 1, 6x, lines [3, 9, 11, 12, 13, 18], 4 colouring(s)  <- used
+      2: shape 1, 2x, lines [23, 24], 1 colouring(s)
+  'd' (12x): colour variants
+      1: shape 1, 12x, lines [1, 2, 3, 4, 6, 8, 10, 12, 15, 16, 25], 3 colouring(s)  <- used
+  'e' (35x): edge variants, colour variants
+      1: shape 1, 30x, lines [1, 2, 3, 4, 6, 7, 10, 11, 12, 13, 15, 17, 18, 22, 25], 6 colouring(s)  <- used
+      2: shape 1, 5x, lines [20, 21, 23], 1 colouring(s)
+  'f' (6x): 2 shapes, edge variants, colour variants
+      1: shape 1, 2x, lines [3, 5], 1 colouring(s)  <- used
+      2: shape 2, 2x, lines [4, 12], 2 colouring(s)
+      3: shape 1, 2x, lines [4, 25], 2 colouring(s)
+  'g' (3x): colour variants
+      1: shape 1, 3x, lines [12, 23, 25], 3 colouring(s)  <- used
+  'h' (4x): colour variants
+      1: shape 1, 4x, lines [1, 3, 4, 23], 2 colouring(s)  <- used
+  'i' (25x): edge variants, colour variants
+      1: shape 1, 22x, lines [1, 2, 3, 4, 5, 9, 11, 12, 13, 15, 19, 22, 25], 6 colouring(s)  <- used
+      2: shape 1, 3x, lines [23, 24, 26], 1 colouring(s)
+  'l' (11x): edge variants, colour variants
+      1: shape 1, 10x, lines [2, 3, 4, 6, 11, 13, 18], 4 colouring(s)  <- used
+      2: shape 1, 1x, lines [20], 1 colouring(s)
+  'm' (9x): colour variants
+      1: shape 1, 9x, lines [1, 3, 5, 10, 15, 20, 21, 22], 3 colouring(s)  <- used
+  'n' (22x): colour variants
+      1: shape 1, 22x, lines [1, 2, 3, 4, 5, 6, 8, 12, 13, 22, 24, 25], 5 colouring(s)  <- used
+  'o' (28x): colour variants
+      1: shape 1, 28x, lines [1, 2, 3, 4, 5, 6, 8, 10, 11, 12, 13, 17, 22, 23, 24, 25, 26], 6 colouring(s)  <- used
+  'p' (5x): colour variants
+      1: shape 1, 5x, lines [3, 4, 7, 22], 3 colouring(s)  <- used
+  'r' (21x): colour variants
+      1: shape 1, 21x, lines [1, 2, 3, 4, 5, 6, 7, 10, 11, 12, 13, 16, 23, 24, 25], 5 colouring(s)  <- used
+  's' (14x): edge variants, colour variants
+      1: shape 1, 10x, lines [2, 3, 4, 6, 9, 11, 14, 22], 3 colouring(s)  <- used
+      2: shape 1, 4x, lines [21, 23, 24], 1 colouring(s)
+  't' (20x): colour variants
+      1: shape 1, 20x, lines [1, 2, 3, 4, 5, 6, 11, 13, 18, 19, 22, 24, 26], 5 colouring(s)  <- used
+  'u' (13x): colour variants
+      1: shape 1, 13x, lines [1, 3, 4, 6, 8, 9, 10, 12, 15, 21, 24], 3 colouring(s)  <- used
+  'v' (5x): colour variants
+      1: shape 1, 5x, lines [1, 2, 17], 2 colouring(s)  <- used
+  'x' (3x): edge variants, colour variants
+      1: shape 1, 2x, lines [3, 19], 2 colouring(s)  <- used
+      2: shape 1, 1x, lines [26], 1 colouring(s)
+  'y' (7x): edge variants, colour variants
+      1: shape 1, 6x, lines [1, 3, 11, 12, 14], 2 colouring(s)  <- used
+      2: shape 1, 1x, lines [20], 1 colouring(s)
+2 characters have more than one letter shape.
