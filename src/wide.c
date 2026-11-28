@@ -14,7 +14,9 @@
  * screen is shown.
  *
  * Note: actors are only active when near the game's own view (e_on_screen), so in the extra
- * margins they stand still until they come closer -- as they did just off-screen in the DOS game. */
+ * margins they stand still until they come closer -- as they did just off-screen in the DOS game.
+ * Their sprite frames may not be in the game's frame cache yet: g_sprite draws those from the
+ * port's own copy while g_noload is set. */
 #include <string.h>
 #include "h5vars.h"
 #include "gfx.h"

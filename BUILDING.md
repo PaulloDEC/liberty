@@ -67,3 +67,9 @@ Players copy the archive's contents into their Alien Carnage folder (see README-
 ## Tests (Linux, Python 3 + unicorn + capstone)
 `port/tests/run_all.sh` runs every differential test against the original under the bundled
 emulator harness; `port/tests/run_e2e.sh` runs the long end-to-end checks.
+
+## Exporting the art
+`python tools/extract_art.py <game folder> <output folder>` (Python 3 with Pillow:
+`pip install pillow`) writes the game's pictures, tile sets, whole levels, sprites, icons, fonts
+and animations as PNG (indexed, with the game's palettes).  `--sprite-palettes` draws the sprites
+once per mission palette; `--raw` also unpacks every file in the banks.

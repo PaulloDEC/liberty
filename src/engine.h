@@ -70,5 +70,5 @@ void e_shield_walker(void); void e_shuttle(void); void e_target(void);
 void e_homer(void); void e_patroller(void);
 void e_patroller2(void); void e_jumper(void);
 void e_dasher(void);
-void e_flyer(void); void e_update_actors(void);
+void e_flyer(void); void e_update_actors(void); void e_update_actor(void);
 void e_speaker_tick(void); void e_timer_tick(void); extern void (*e_speaker_hook)(uint16_t hz); extern void (*e_joy_read_hook)(void);

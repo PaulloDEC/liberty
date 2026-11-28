@@ -485,6 +485,11 @@ static const char *blaster_env(void) { return "A220 I7 D1 T3"; }
 
 static void frame_sync(void)
 {
+    {   /* HH_TELEPORT=frame,x,y (tests): put the player there at that frame */
+        static int tf = -2, tx, ty;
+        if (tf == -2) { const char *e = getenv("HH_TELEPORT"); tf = -1; if (e) sscanf(e, "%d,%d,%d", &tf, &tx, &ty); }
+        if (tf >= 0 && frames == tf) { I(0x734f) = (int16_t)tx; I(0x7351) = (int16_t)ty; }
+    }
     /* the in-between pictures are timed from when the tick that ended the wait was due, not from
      * when it was noticed (a vsync-blocked present can delay that by most of a refresh), so the
      * motion follows the game's own even 27 Hz timeline */

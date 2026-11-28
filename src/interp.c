@@ -20,6 +20,7 @@
 #include "interp.h"
 
 ip_keyframe ip_kprev, ip_kcur;
+void (*ip_pre_draw_hook)(int16_t view_cx, int16_t view_cy);
 #define kprev ip_kprev
 #define kcur ip_kcur
 static uint8_t save_ds[0x10000], save_buf[0x10001];
@@ -135,6 +136,7 @@ void ip_draw_view(const ip_keyframe *ka, const ip_keyframe *kb, double alpha, in
         I(a + R_X) = lerp(ka->x[i], kb->x[i], alpha, 48);
         I(a + R_Y) = lerp(ka->y[i], kb->y[i], alpha, 48);
     }
+    if (ip_pre_draw_hook) ip_pre_draw_hook(kb->cx, kb->cy);
     g_noload = 1; m_draw_scene(); g_noload = 0;
     uint16_t bs = (uint16_t)(screen_buf0 >> 16), bo = (uint16_t)screen_buf0;
     for (int y = 0; y < 144; y++)

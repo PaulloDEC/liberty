@@ -132,10 +132,50 @@ uint32_t g_frame_data(uint16_t f)
 /* s10f8_1983: draw sprite frame at view position (x, y) into screen_buf0.
  * Vertical clipping only; horizontal overflow lands in the 120-px right margin of the buffer.
  * mirror: draw right-to-left starting at x+w.  flash: draw the silhouette in that colour. */
-int g_noload;           /* Enhanced redraws (interp.c): draw only frames already in memory */
+/* Enhanced redraws (interp.c, wide.c) must not touch the game's heap, so a frame that is not in
+ * the game's frame cache (an actor that has not yet been in the game's own view, e.g. in a
+ * widescreen margin) is drawn from the port's own copy, read from HARRY.HSB once. */
+int g_noload;
+static struct { uint32_t ofs; uint8_t *d; } own[0x200];
+static const uint8_t *own_frame(uint16_t f)
+{
+    if (f >= 0x200) return NULL;
+    uint32_t ofs = FRAME_FOFS(f);
+    uint16_t size = (uint16_t)(FRAME_W(f) * FRAME_H(f) + 4);
+    if (own[f].d && own[f].ofs == ofs) return own[f].d;
+    free(own[f].d); own[f].d = malloc(size ? size : 1); own[f].ofs = ofs;
+    if (!own[f].d) return NULL;
+    memset(own[f].d, 0, size);
+    fs_read_at("harry.hsb", (long)ofs, own[f].d, size);
+    return own[f].d;
+}
+static void sprite_own(const uint8_t *fr, int16_t x, int16_t y, uint8_t mirror, uint8_t flash)
+{
+    uint16_t w = (uint16_t)(fr[0] | fr[1] << 8), h = (uint16_t)(fr[2] | fr[3] << 8);
+    const uint8_t *src = fr + 4;
+    if (x > 0x11f || y > 0x8f || !w || !h) return;
+    if ((int32_t)y + h < 1 || (int32_t)x + w < 1) return;
+    if (y < 0) { src += (uint32_t)(uint16_t)(-y) * w; h = (uint16_t)(h + y); y = 0; }
+    if ((int32_t)y + h >= 0x90) h = (uint16_t)(0x90 - y);
+    uint16_t d0 = (uint16_t)((uint16_t)screen_buf0 + (uint16_t)(y * 0x198) + (uint16_t)x);
+    uint16_t bs = (uint16_t)(screen_buf0 >> 16);
+    for (uint16_t r = 0; r < h; r++) {
+        for (uint16_t k = 0; k < w; k++) {
+            uint8_t a = src[(uint32_t)r * w + k];
+            if (a) *LP(bs, (uint16_t)(mirror ? d0 + w - k : d0 + k)) = flash ? flash : a;
+        }
+        d0 = (uint16_t)(d0 + 0x198);
+    }
+}
+
 void g_sprite(uint16_t f, int16_t x, int16_t y, uint8_t mirror, uint8_t flash)
 {
-    if (g_noload && !FRAME_LOADED(f)) return;
+    static int force = -1; if (force < 0) force = getenv("HH_OWNFRAMES") != NULL;   /* (self-test) */
+    if (g_noload && (!FRAME_LOADED(f) || force)) {
+        const uint8_t *fr = own_frame(f);
+        if (fr) sprite_own(fr, x, y, mirror, flash);
+        return;
+    }
     uint32_t p = g_frame_data(f);
     uint16_t ps = (uint16_t)(p >> 16), si = (uint16_t)p;
     uint16_t w = *(uint16_t *)LP(ps, si), h = *(uint16_t *)LP(ps, (uint16_t)(si + 2));

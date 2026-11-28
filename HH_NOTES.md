@@ -407,6 +407,23 @@ timing depends on CPU speed vs retrace length (port: one step per frame).
   view (e_on_screen), so in the extra margins they stand still until closer (known, accepted).
   Cost: ~0.08 ms per 288x144 window (debug build).  Demo unchanged; RACHECK/IPCHECK clean.
   HH_OUTSHOTMS=ms: window image at that wall time.
+- 2026-11-28 widescreen fix (Paul: actors popping in at the old 4:3 edge, then staying):
+  the redraws run with g_noload (never touch the game's heap), which skipped sprite frames not
+  in the game's frame cache -- and a frame is only cached once the game itself drew it, i.e.
+  once the actor had been in the 4:3 view.  g_sprite now draws such frames from the port's own
+  copy (own_frame: read from HARRY.HSB once, keyed by frame and file offset; sprite_own is the
+  same loop on a plain pointer).  HH_OWNFRAMES=1 forces that path: IPCHECK identical over the
+  demo.  (Hidden-until-set-up actors -- +23h set, state 0 -- were checked too: none occur in
+  the margins in practice, so nothing is done for them.)  e_update_actors is split into
+  e_update_actor (one step) -- unused for now.
+- tools/extract_art.py (Python + Pillow only, own DCL explode): banks, PCX/PCC/ADVERT, palettes,
+  mission tile sets, each level whole (back / front / both / with actors), HSB frames, icons
+  (ICO/BBK), fonts (FNT 8x8 from ' ', JFT), ROB animations frame by frame.  Front tiles: masked
+  (the game's "opaque" table BA12h is just "no zero pixel"), FDh-FFh skipped.
+- Paul's "dots" (M2Z1, red/white single pixels on the wall in rows, 16 px apart): not
+  reproduced; not in the level art (BG 127 / FG tiles checked), not palette cycling (80..83
+  greys), not the radar.  Waiting for details.
+- HH_TELEPORT=frame,x,y moves the player (tests).
 - Next: Phase 4 (input remap, controller menu navigation, multi-page in-game config).
 
 ## 12. Enhanced-port target (from Paul's "Lattice" feature list, 2026-11-27)

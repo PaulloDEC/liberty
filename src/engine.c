@@ -3025,9 +3025,9 @@ static void refresh_size(uint16_t a)
 /* s0463_b1aa: one logic tick for every actor (slots 1..6Eh) and shot (1..19h): dispatch on type,
  * then refresh the size fields from the frame (actors of types 0Fh, 31h, 32h, 38h keep their own
  * size: doors and trigger zones).  Note empty slots are refreshed too. */
-void e_update_actors(void)
+/* one actor's step (actor_iter); split out of s0463_b1aa for the Enhanced wide views */
+void e_update_actor(void)
 {
-    for (actor_iter = 1; ; actor_iter++) {
         switch (B(ACT(actor_iter))) {
         case 0x06: e_nozzle_flame(); break;
         case 0x03: e_brute(0x14, 0x5a, 0x60, 0x5e); break;
@@ -3104,6 +3104,12 @@ void e_update_actors(void)
         uint16_t a = ACT(actor_iter);
         uint8_t t = RB(R_TYPE);
         if (!(t == 0x0f || t == 0x31 || t == 0x32 || t == 0x38)) refresh_size(a);
+}
+
+void e_update_actors(void)
+{
+    for (actor_iter = 1; ; actor_iter++) {
+        e_update_actor();
         if (actor_iter == ACTOR_MAX) break;
     }
     for (actor_iter = 1; ; actor_iter++) {

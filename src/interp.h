@@ -7,6 +7,9 @@ extern uint8_t ip_view[288 * 144];      /* the play area (VGA x 16..303, rows 0.
 #define IP_NREC (1 + 0x19 + 0x6e)   /* SHOT(0) = player, SHOT(1..19h), ACT(1..6Eh) */
 typedef struct { int valid; uint16_t frame; int16_t cx, cy; uint8_t t[IP_NREC]; int16_t x[IP_NREC], y[IP_NREC]; } ip_keyframe;
 extern ip_keyframe ip_kprev, ip_kcur;
+/* called in each redraw after the camera and records are placed, before the scene pass, with
+ * the game's own camera (wide.c wakes actors there) */
+extern void (*ip_pre_draw_hook)(int16_t view_cx, int16_t view_cy);
 void ip_init(void);
 void ip_hook(int phase);
 void ip_capture(ip_keyframe *k);
