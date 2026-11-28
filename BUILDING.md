@@ -12,13 +12,13 @@ game is included in this source.
 3. In a "Developer PowerShell for VS 2022" in the `port` folder:
    `cmake -B build -DCMAKE_TOOLCHAIN_FILE=C:/vcpkg/scripts/buildsystems/vcpkg.cmake`
    `cmake --build build --config Release`
-4. Run: `build\Release\harry5.exe -d "C:\Games\AlienCarnage"`
-   (SDL2.dll is copied next to the exe by vcpkg), or copy `harry5.exe` and `SDL2.dll` into the
+4. Run: `build\Release\liberty.exe -d "C:\Games\AlienCarnage"`
+   (SDL2.dll is copied next to the exe by vcpkg), or copy `liberty.exe` and `SDL2.dll` into the
    game folder and run it from there.
 
 ## Linux / Steam Deck (desktop mode)
 `sudo apt install libsdl2-dev cmake build-essential` (Pop!_OS/Ubuntu), then in `port`:
-`cmake -B build && cmake --build build -j` and `./build/harry5 -d ~/games/alien-carnage`.
+`cmake -B build && cmake --build build -j` and `./build/liberty -d ~/games/alien-carnage`.
 
 ## Options
 - `-d <folder>` game folder (default: the executable's folder if the game is there, else the
@@ -41,7 +41,8 @@ mixed at full quality.  `fullscreen`, `scale` (auto = the largest whole multiple
 `aspect` (4:3 / square) set the window; `filter` (sharp / nearest / smooth), `integer` (whole
 multiples only) and `vsync` the picture.  `framerate = high` draws in-between pictures at the
 display's rate (the game still steps 27 times a second); `runahead = 1` shows each step one
-frame early.  `text_screens` (show / skip) and `fades` (original / clean) too.  framerate, runahead,
+frame early.  `text_screens` (show / skip) and `fades` (original / clean) too.  `widescreen` (off / fill /
+16:9 / 16:10 / 21:9 ...) widens the play area; `hud` (on / off / overlay).  framerate, runahead,
 text_screens, fades and audio default to `auto` = follow `mode`.  An older file
 gets the new settings added on start.
 
@@ -56,7 +57,7 @@ you push.  The folder that contains `CMakeLists.txt` must be the root of the rep
 1. Push your commits with GitHub Desktop as usual.
 2. On github.com open the repository, then the **Actions** tab: a "build" run appears.  Click
    it; when both jobs are green, the zipped builds are under **Artifacts** at the bottom
-   (`harry-windows-x64`, `harry-linux-x64`).
+   (`liberty-windows-x64`, `liberty-linux-x64`).
 3. To publish a release: in GitHub Desktop open **History**, right-click the commit, choose
    **Create Tag...**, name it like `v0.1.0`, then **Push origin** (it pushes the tag too).
    The run for that tag attaches both builds to a new Release on the repository's

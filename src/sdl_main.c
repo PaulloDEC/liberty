@@ -26,6 +26,7 @@
 #include "snd.h"
 #include "interp.h"
 #include "runahead.h"
+#include "wide.h"
 #include "h5boot.h"
 #include "vf.h"
 #include "carnage.h"
@@ -154,11 +155,11 @@ static void out_rect(int sw, int sh, SDL_Rect *d)
     int ow = 0, oh = 0;
     SDL_GetRendererOutputSize(ren, &ow, &oh);
     if (ow < 1 || oh < 1) { ow = sw; oh = sh; }
-    double ar = aspect ? 4.0 / 3.0 : (double)sw / sh;
+    double ar = (double)sw / (sh * (aspect ? 1.2 : 1.0));   /* 4:3 for 320x200 with tall pixels */
     int w, h;
     if (hh_cfg.integer) {
-        /* whole multiples of the base frame (320x200 square, or 320x240 for 4:3) */
-        int bw = sw, bh = aspect ? sw * 3 / 4 : sh;
+        /* whole multiples of the base frame (320x200 square, or 320x240 with tall pixels) */
+        int bw = sw, bh = aspect ? sh * 6 / 5 : sh;
         int k = ow / bw < oh / bh ? ow / bw : oh / bh;
         if (k < 1) k = 1;
         w = bw * k; h = bh * k;
@@ -171,12 +172,15 @@ static void out_rect(int sw, int sh, SDL_Rect *d)
 }
 
 static long frames;
+extern double t_start;
 static void out_shot(void)              /* HH_OUTSHOT=n: the final window image at frame n (tests) */
 {
-    static long at = -2;
+    static long at = -2; static double at_ms = -2;      /* HH_OUTSHOTMS=ms: at that wall time */
     if (at == -2) { const char *e = getenv("HH_OUTSHOT"); at = e ? atol(e) : -1; }
-    if (at < 0 || frames != at) return;
-    at = -1;
+    if (at_ms == -2) { const char *e = getenv("HH_OUTSHOTMS"); at_ms = e ? atof(e) : -1; }
+    if (at_ms >= 0 && (now() - t_start) * 1000 >= at_ms) at_ms = -1;
+    else if (at < 0 || frames != at) return;
+    else at = -1;
     int ow, oh; SDL_GetRendererOutputSize(ren, &ow, &oh);
     uint32_t *b = malloc((size_t)ow * oh * 4); if (!b) return;
     if (SDL_RenderReadPixels(ren, NULL, SDL_PIXELFORMAT_ARGB8888, b, ow * 4) == 0) {
@@ -262,7 +266,7 @@ static void present_text(void)
     output(tex_text, 640, 400);
 }
 
-static double t_start;
+double t_start;
 static double shot_ms, next_shot_ms; static int shot_seq;
 /* HH_SHOTMS=n: a screenshot every n ms of wall time (text or graphics mode) */
 static int screen_off;                   /* see screen_hook */
@@ -291,6 +295,22 @@ static void shot_now(void)
  * on and fade in.  DOSBox ignores the call, so there (and with fades = original) the picture
  * flashes up, dips and fades in again.  fades = clean honours it. */
 static void screen_hook(int on) { screen_off = !on && settings_clean_fades(); }
+
+/* Enhanced widescreen: the canvas width for the window's shape (fill) or the chosen shape */
+static double ws_shape;                 /* settings_widescreen() */
+static void ws_update_width(void)
+{
+    double r = ws_shape;
+    if (r == -2) {
+        int ow = 0, oh = 0;
+        if (ren) SDL_GetRendererOutputSize(ren, &ow, &oh);
+        r = ow > 0 && oh > 0 ? (double)ow / oh : 16.0 / 9;
+    }
+    int w = r > 0 ? (int)(200 * (aspect ? 1.2 : 1.0) * r) & ~1 : 320;
+    ws_w = w < 320 ? 320 : w > WS_MAXW ? WS_MAXW : w;
+}
+static SDL_Texture *tex_ws; static int tex_ws_w;
+static uint8_t ws_canvas[WS_MAXW * 200], ws_screen[320 * 200], ws_view[288 * 144];
 
 static void present(void)
 {
@@ -325,7 +345,37 @@ static void present(void)
         shown_cx = ip_kprev.cx + (ip_kcur.cx - ip_kprev.cx) * a;
         for (int y = 0; y < 144; y++) for (int x = 0; x < 288; x++) px[y * 320 + 16 + x] = pal[ip_view[y * 288 + x]];
     }
-    if (ren) {
+    /* Enhanced widescreen / HUD off: the canvas replaces the screen while the play loop runs */
+    int wide = 0;
+    ws_update_width();
+    if (ws_enabled() && m_in_session && !screen_off && ip_kcur.valid && W(0x054a) == ip_kcur.frame) {
+        static uint32_t wpx[WS_MAXW * 200];
+        const uint8_t *canvas = NULL;
+        if (ahead && ra_ws_w == ws_w && ra_ws_hud == ws_hud) {
+            double a = (now() - t_sync) / (2 * TICK);
+            int k = ra_wn ? (int)(a * ra_wn + 0.5) : 0; if (k < 0) k = 0; if (k > ra_wn) k = ra_wn;
+            memcpy(ws_canvas, ra_wide[k], (size_t)ws_w * 200);
+            wide = ws_compose(ra_vram, NULL, ws_canvas);
+        } else if (!ahead) {
+            if (ip_enabled && ip_ready()) ws_render(&ip_kprev, &ip_kcur, (now() - t_sync) / (2 * TICK), ws_canvas);
+            else ws_render(&ip_kcur, &ip_kcur, 1.0, ws_canvas);
+            for (int i = 0; i < 320 * 200; i++) ws_screen[i] = v[(uint16_t)(st + i)];
+            ws_buf_view(ws_view);
+            wide = ws_compose(ws_screen, ws_view, ws_canvas);
+        }
+        canvas = ws_canvas;
+        if (wide && ren) {
+            for (int i = 0; i < ws_w * 200; i++) wpx[i] = pal[canvas[i]];
+            if (!tex_ws || tex_ws_w != ws_w) {
+                if (tex_ws) SDL_DestroyTexture(tex_ws);
+                tex_ws = SDL_CreateTexture(ren, SDL_PIXELFORMAT_ARGB8888, SDL_TEXTUREACCESS_STREAMING, ws_w, 200);
+                tex_ws_w = ws_w;
+            }
+            if (tex_ws) { SDL_UpdateTexture(tex_ws, NULL, wpx, ws_w * 4); output(tex_ws, ws_w, 200); }
+            else wide = 0;
+        }
+    }
+    if (ren && !wide) {
         SDL_UpdateTexture(tex, NULL, px, 320 * 4);
         output(tex, 320, 200);
     }
@@ -551,7 +601,8 @@ int main(int argc, char **argv)
     sb_set_hq(settings_audio_hq());
     ip_enabled = settings_high_fps(); ip_init();
     ra_enabled = settings_runahead(); ra_init();
-    m_fix_prompts = hh_cfg.mode == HH_ENHANCED;
+    ws_shape = settings_widescreen(); ws_hud = hh_cfg.hud;
+    m_fix_prompts = 1;                   /* (in both modes: the original's N never worked) */
     g_screen_hook = screen_hook;
     { extern int fe_clean_fades; fe_clean_fades = settings_clean_fades(); }
     { extern int h1_skip_title; h1_skip_title = !settings_text_screens(); }
@@ -565,17 +616,22 @@ int main(int argc, char **argv)
     if (SDL_Init(SDL_INIT_VIDEO | SDL_INIT_AUDIO | SDL_INIT_GAMECONTROLLER | SDL_INIT_TIMER) != 0) {
         fprintf(stderr, "SDL_Init: %s\n", SDL_GetError()); return 1;
     }
-    int base_h = aspect ? 240 : 200;
+    int base_h = aspect ? 240 : 200, base_w = 320;
+    SDL_Rect ub = { 0, 0, 0, 0 };
+    int have_ub = SDL_GetDisplayUsableBounds(0, &ub) == 0 && ub.w > 0 && ub.h > 0;
+    if (ws_shape) {                          /* widescreen: a window of that shape (fill: the desktop's) */
+        double r = ws_shape > 0 ? ws_shape : have_ub ? (double)ub.w / ub.h : 16.0 / 9;
+        base_w = (int)(base_h * r); if (base_w < 320) base_w = 320;
+    }
     if (scale < 1) {                         /* auto: the largest whole multiple that fits comfortably */
-        SDL_Rect ub;
         scale = 3;
-        if (SDL_GetDisplayUsableBounds(0, &ub) == 0 && ub.w > 0 && ub.h > 0) {
-            int k1 = ub.w * 85 / 100 / 320, k2 = ub.h * 85 / 100 / base_h;
+        if (have_ub) {
+            int k1 = ub.w * 85 / 100 / base_w, k2 = ub.h * 85 / 100 / base_h;
             scale = k1 < k2 ? k1 : k2;
             if (scale < 1) scale = 1;
         }
     }
-    win = SDL_CreateWindow("Halloween Harry", SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED, 320 * scale,
+    win = SDL_CreateWindow("Halloween Harry", SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED, base_w * scale,
                            base_h * scale, SDL_WINDOW_RESIZABLE | SDL_WINDOW_ALLOW_HIGHDPI | (fullscreen ? SDL_WINDOW_FULLSCREEN_DESKTOP : 0));
     if (win) SDL_SetWindowMinimumSize(win, 320, base_h);
     ren = win ? SDL_CreateRenderer(win, -1, SDL_RENDERER_ACCELERATED | SDL_RENDERER_TARGETTEXTURE | (hh_cfg.vsync ? SDL_RENDERER_PRESENTVSYNC : 0)) : NULL;

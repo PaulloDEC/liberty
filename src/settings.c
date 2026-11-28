@@ -21,7 +21,7 @@
 #include "settings.h"
 #include "files.h"
 
-hh_settings hh_cfg = { HH_ORIGINAL, -1, 0, 0, 1, HH_SHARP, 0, 1, -1, -1, -1, -1 };
+hh_settings hh_cfg = { HH_ORIGINAL, -1, 0, 0, 1, HH_SHARP, 0, 1, -1, -1, -1, -1, -1, 1 };
 
 static const char *FILE_NAME = "harryport.ini";
 static const char *DEFAULT_TEXT =
@@ -52,7 +52,13 @@ static const char *DEFAULT_TEXT =
     "text_screens = auto\n"
     "# fades = original (logos appear, dip and fade in again, as the DOS game does) or clean\n"
     "#         (logos fade up from black); auto = follow mode\n"
-    "fades = auto\n";
+    "fades = auto\n"
+    "# widescreen = off, fill (as wide as the window), or a shape: 16:9, 16:10, 21:9, ...\n"
+    "#              (the play area grows to the sides); auto = fill in enhanced mode, else off\n"
+    "widescreen = auto\n"
+    "# hud = on, off (the play area fills the screen), or overlay (play area to the bottom,\n"
+    "#       HUD drawn over it)\n"
+    "hud = on\n";
 
 static char *trim(char *s)
 {
@@ -75,6 +81,14 @@ static void apply(const char *k, const char *v)
     else if (!strcmp(k, "runahead")) hh_cfg.runahead = !strcmp(v, "auto") ? -1 : atoi(v) != 0;
     else if (!strcmp(k, "text_screens")) hh_cfg.text_screens = !strcmp(v, "show") ? 1 : !strcmp(v, "skip") ? 0 : -1;
     else if (!strcmp(k, "fades")) hh_cfg.fades = !strcmp(v, "clean") ? 1 : !strcmp(v, "original") ? 0 : -1;
+    else if (!strcmp(k, "widescreen")) {
+        int a, b;
+        if (!strcmp(v, "off") || !strcmp(v, "0")) hh_cfg.widescreen = 0;
+        else if (!strcmp(v, "fill") || !strcmp(v, "1")) hh_cfg.widescreen = -2;
+        else if (sscanf(v, "%d:%d", &a, &b) == 2 && a > 0 && b > 0) hh_cfg.widescreen = (double)a / b;
+        else hh_cfg.widescreen = -1;
+    }
+    else if (!strcmp(k, "hud")) hh_cfg.hud = !strcmp(v, "off") || !strcmp(v, "0") ? 0 : !strcmp(v, "overlay") ? 2 : 1;
     else if (!strcmp(k, "aspect")) hh_cfg.aspect = strcmp(v, "square") != 0;
 }
 
@@ -125,3 +139,4 @@ int settings_high_fps(void) { return hh_cfg.framerate < 0 ? hh_cfg.mode == HH_EN
 int settings_runahead(void) { return hh_cfg.runahead < 0 ? hh_cfg.mode == HH_ENHANCED : hh_cfg.runahead; }
 int settings_text_screens(void) { return hh_cfg.text_screens < 0 ? hh_cfg.mode != HH_ENHANCED : hh_cfg.text_screens; }
 int settings_clean_fades(void) { return hh_cfg.fades < 0 ? hh_cfg.mode == HH_ENHANCED : hh_cfg.fades; }
+double settings_widescreen(void) { return hh_cfg.widescreen == -1 ? (hh_cfg.mode == HH_ENHANCED ? -2 : 0) : hh_cfg.widescreen; }

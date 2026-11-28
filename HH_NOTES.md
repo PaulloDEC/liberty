@@ -373,8 +373,8 @@ timing depends on CPU speed vs retrace length (port: one step per frame).
     h0_blaster_hook now gives "A220 I7 D1 T3" (as DOSBox).
   * QUIT this game (Y/N) - N reopened it forever.  The ORIGINAL HAS THIS BUG (checked in the
     asm: s0000_42c1 sets 054Ch so the timer stops polling keys; the ticks counted meanwhile let
-    the next frame skip its wait, so the key snapshot still has Esc down).  Enhanced only
-    (m_fix_prompts): ask_done takes the snapshot the next poll would take.  Same for F10.
+    the next frame skip its wait, so the key snapshot still has Esc down).  Fixed in BOTH modes
+    (Paul's call; m_fix_prompts = 1 in sdl_main, 0 in libh5 tests): ask_done takes the snapshot the next poll would take.  Same for F10.
   * Parallax backdrop in in-between pictures: the game steps it 2 px at a time
     ((cam >> 2) & FFFEh), so derived from the in-between camera it still jumped at ~27 Hz.
     Between pictures it now follows the exact in-between camera / 4, floored with a -0.5 centring
@@ -388,7 +388,26 @@ timing depends on CPU speed vs retrace length (port: one step per frame).
     off is instant (fe_clean_fades) so the fade-in starts at once.
   * Test aids: scripted keys (HH_KEYS) also feed the BIOS queue (prompts); HH_SNDTRACE,
     HH_NOSFX.
-- Next: Phase 3 (16:9 widescreen, HUD off).
+- The executable is now `liberty` (CMake target, CI artifacts liberty-windows-x64 /
+  liberty-linux-x64).  Window title still "Halloween Harry" until the branding switch (Phase 5).
+- Phase 3 (2026-11-28) wide.c: widescreen and HUD off.  The canvas is ws_w x 200 (320..640,
+  the game's 320x200 screen centred); its play area is tiled from 288x144 windows drawn by the
+  game's own scene pass (ip_draw_view: ip_draw_between with the camera, both layer scrolls and
+  cam_x/cam_y moved by the window offset -- screen-space, so the parallax layer moves by the same
+  offset, not /4).  g_layer_bounds: signed scroll, tiles outside a layer black (back) or none
+  (front) -- the levels' layers are exactly the map size (e.g. 60x150 both).  The boss bar
+  (m_draw_scene, zone 5) is suppressed in the windows (m_scene_no_boss_bar) and drawn once at the
+  game's view position (m_boss_bar_end).  Overlays: screen pixels in the view that differ from
+  screen_buf0 (notices, prompts) are copied on top; > half differing = not a play screen -> plain
+  4:3.  Used only while m_in_session (set around the m_session loop, cleared by mod_exec) and
+  W(054Ah) == the last keyframe.  Run-ahead renders RA_WSUBS+1 = 9 wide canvases per prediction.
+  Settings: widescreen = auto (Enhanced: fill) | off | fill | a:b; hud = on | off | overlay.
+  fill = from the window's shape (ws_update_width each present); width = 200 x 1.2 (tall
+  pixels) x shape.  Window opens at the desktop's shape.  Actors only act near the game's own
+  view (e_on_screen), so in the extra margins they stand still until closer (known, accepted).
+  Cost: ~0.08 ms per 288x144 window (debug build).  Demo unchanged; RACHECK/IPCHECK clean.
+  HH_OUTSHOTMS=ms: window image at that wall time.
+- Next: Phase 4 (input remap, controller menu navigation, multi-page in-game config).
 
 ## 12. Enhanced-port target (from Paul's "Lattice" feature list, 2026-11-27)
 Parity list for the Enhanced mode once the decompilation is complete; every feature switchable

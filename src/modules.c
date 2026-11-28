@@ -88,6 +88,7 @@ int mod_exec(const char *prog, const char *args)
     outer_halt = saved_halt;
     tp_halt_hook = halt;
     int code;
+    m_in_session = 0;
     if (!setjmp(jb)) {
         if (!strcmp(p, "harry5.-0")) {
             mod_timer_tick = e_timer_tick; mod_pit_divisor = 21845;
@@ -106,6 +107,7 @@ int mod_exec(const char *prog, const char *args)
             } else code = stand_in(p);
         }
     } else code = jb_code;
+    m_in_session = 0;
     /* the front-end graphics unit's exit procedure: without -RUN every exit becomes FFh
        (its start-up screen routine also stops there with FFh) */
     if (strcmp(p, "harry5.-0") && strcmp(p, "harry1.-0") && strcmp(p, "harry7.-0") && strcmp(p, "harry99.-0")

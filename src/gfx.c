@@ -46,15 +46,37 @@ void g_tile_masked(uint8_t tile, int16_t y, int16_t x)
 /* s10f8_1588: draw a map layer (record {w,h,sx,sy,seg} at DS:layer) into screen_buf0.
  * mode 0: every tile opaque (parallax background).  mode 1: foreground; tiles >= FDh skipped,
  * tiles flagged in tile_opaque[] (DS:BA12) copied opaque, others masked. */
+/* Enhanced views reaching past the map (widescreen, HUD off): with g_layer_bounds the scroll
+ * position is signed and tiles outside the layer are black (back layer) or absent (front layer)
+ * instead of whatever the index wraps to. */
+int g_layer_bounds;
+static void tile_fill(int16_t y, int16_t x, uint8_t c)
+{
+    uint16_t d = (uint16_t)(BUF_W * (uint16_t)y + (uint16_t)x);
+    for (int row = 0; row < 16; row++) {
+        for (int k = 0; k < 16; k++) *seg_at(screen_buf0, (uint16_t)(d + k)) = c;
+        d = (uint16_t)(d + BUF_W);
+    }
+}
+
 void g_draw_layer(uint16_t layer, uint8_t mode)
 {
     uint16_t w = W(layer), sx = W(layer + 4), sy = W(layer + 6), seg = W(layer + 8);
     for (uint16_t ty = 0; ; ty++) {
         for (uint16_t tx = 0; ; tx++) {
             uint16_t idx = (uint16_t)((uint32_t)((sy >> 4) + ty) * w + (sx >> 4) + tx);
-            uint8_t t = *LP(seg, idx);
             int16_t px = (int16_t)(tx * 16 - (sx & 15));
             int16_t py = (int16_t)(ty * 16 - (sy & 15));
+            if (g_layer_bounds) {
+                int mx = ((int16_t)sx >> 4) + tx, my = ((int16_t)sy >> 4) + ty;
+                if (mx < 0 || my < 0 || mx >= w || my >= W(layer + 2)) {
+                    if (mode == 0) tile_fill(py, px, 0);
+                    if (tx == 0x12) break;
+                    continue;
+                }
+                idx = (uint16_t)(my * w + mx);
+            }
+            uint8_t t = *LP(seg, idx);
             if (mode == 0) g_tile_opaque(t, py, px);
             else if (t < 0xfd) {
                 if (B(0xba12 + t)) g_tile_opaque(t, py, px);

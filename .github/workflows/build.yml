@@ -31,16 +31,16 @@ jobs:
           Copy-Item build/Release/*.exe dist/
           Copy-Item build/Release/*.dll dist/
           Copy-Item README-PLAYERS.txt dist/
-          Compress-Archive -Path dist/* -DestinationPath harry-windows-x64.zip
+          Compress-Archive -Path dist/* -DestinationPath liberty-windows-x64.zip
       - uses: actions/upload-artifact@v4
         with:
-          name: harry-windows-x64
-          path: harry-windows-x64.zip
+          name: liberty-windows-x64
+          path: liberty-windows-x64.zip
       - name: Release
         if: startsWith(github.ref, 'refs/tags/v')
         uses: softprops/action-gh-release@v2
         with:
-          files: harry-windows-x64.zip
+          files: liberty-windows-x64.zip
 
   linux:
     runs-on: ubuntu-22.04
@@ -55,16 +55,16 @@ jobs:
       - name: Package
         run: |
           mkdir -p dist
-          cp build/harry5 dist/
+          cp build/liberty dist/
           cp "$(ldconfig -p | grep -m1 'libSDL2-2.0.so.0 ' | sed 's/.*=> //')" dist/
           cp README-PLAYERS.txt dist/
-          tar -czf harry-linux-x64.tar.gz -C dist .
+          tar -czf liberty-linux-x64.tar.gz -C dist .
       - uses: actions/upload-artifact@v4
         with:
-          name: harry-linux-x64
-          path: harry-linux-x64.tar.gz
+          name: liberty-linux-x64
+          path: liberty-linux-x64.tar.gz
       - name: Release
         if: startsWith(github.ref, 'refs/tags/v')
         uses: softprops/action-gh-release@v2
         with:
-          files: harry-linux-x64.tar.gz
+          files: liberty-linux-x64.tar.gz

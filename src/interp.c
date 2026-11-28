@@ -13,6 +13,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <math.h>
+#include <time.h>
 #include "h5vars.h"
 #include "gfx.h"
 #include "game.h"
@@ -92,6 +93,13 @@ int ip_ready(void) { return waiting; }
  * memory being b's state just after its own scene pass, into out (288x144) */
 void ip_draw_between(const ip_keyframe *ka, const ip_keyframe *kb, double alpha, uint8_t *out)
 {
+    ip_draw_view(ka, kb, alpha, 0, 0, out);
+}
+
+/* the same, for a 288x144 window moved by (ox, oy) pixels from the game's view (the Enhanced
+ * wide views are put together from several of these) */
+void ip_draw_view(const ip_keyframe *ka, const ip_keyframe *kb, double alpha, int ox, int oy, uint8_t *out)
+{
     if (alpha < 0) alpha = 0;
     if (alpha > 1) alpha = 1;
     /* the scene pass writes only DS (records, counters, frame table) and screen_buf0; sprite
@@ -113,6 +121,11 @@ void ip_draw_between(const ip_keyframe *ka, const ip_keyframe *kb, double alpha,
         int bx = (int)floor(ex / 4.0 - 0.5), by = (int)floor(ey / 4.0 - 0.5);
         BGL_SX = (uint16_t)(bx < 0 ? 0 : bx); BGL_SY = (uint16_t)(by < 0 ? 0 : by);
         if (exact_bg) { BGL_SX = (uint16_t)((FGL_SX >> 2) & 0xfffe); BGL_SY = (uint16_t)((FGL_SY >> 2) & 0xfffe); }
+    }
+    if (ox || oy) {                     /* (both layers move with the window: screen space) */
+        W(0x055e) = (uint16_t)(W(0x055e) + ox); W(0x0560) = (uint16_t)(W(0x0560) + oy);
+        FGL_SX = (uint16_t)(FGL_SX + ox); FGL_SY = (uint16_t)(FGL_SY + oy);
+        BGL_SX = (uint16_t)(BGL_SX + ox); BGL_SY = (uint16_t)(BGL_SY + oy);
     }
     if (trace) fprintf(stderr, "ip f%u a=%.2f cam %d,%d bg %d,%d\n", kb->frame, alpha, cx, cy, BGL_SX, BGL_SY);
     for (int i = 0; i < IP_NREC; i++) {

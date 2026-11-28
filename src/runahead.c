@@ -23,6 +23,7 @@
 #include "input.h"
 #include "interp.h"
 #include "runahead.h"
+#include "wide.h"
 
 extern int16_t e_1cc3_prev_dx, e_1cc3_prev_dy;
 extern uint16_t e_4965_cx;
@@ -35,6 +36,8 @@ uint8_t ra_vram[320 * 200];         /* its screen (as shown: from the CRTC start
 uint8_t ra_dac[768];
 uint8_t ra_sub[RA_SUBS + 1][288 * 144];   /* play area at alpha k/RA_SUBS from frame n to n+1 */
 int ra_nsub;                        /* 0: no in-between pictures made */
+uint8_t ra_wide[RA_WSUBS + 1][WS_MAXW * 200];    /* the same as wide canvases (wide.c) */
+int ra_wn, ra_ws_w = -1, ra_ws_hud;
 ip_keyframe ra_kpred;
 #define kpred ra_kpred
 
@@ -110,8 +113,14 @@ static void run(void)
         for (int i = 0; i < 320 * 200; i++) ra_vram[i] = MEM[0xa0000 + (uint16_t)(st + i)];
         memcpy(ra_dac, g_dac, 768);
         ip_capture(&kpred);
-        ra_nsub = 0;
-        if (ip_enabled && ip_kcur.valid && (uint16_t)(ip_kcur.frame + 1) == kpred.frame) {
+        ra_nsub = 0; ra_ws_w = -1;
+        if (ws_enabled()) {                    /* (wide views cost more: fewer steps) */
+            int ok = ip_enabled && ip_kcur.valid && (uint16_t)(ip_kcur.frame + 1) == kpred.frame;
+            ra_wn = ok ? RA_WSUBS : 0;
+            for (int k = 0; k <= ra_wn; k++)
+                ws_render(ok ? &ip_kcur : &kpred, &kpred, ra_wn ? (double)k / ra_wn : 1.0, ra_wide[k]);
+            ra_ws_w = ws_w; ra_ws_hud = ws_hud;
+        } else if (ip_enabled && ip_kcur.valid && (uint16_t)(ip_kcur.frame + 1) == kpred.frame) {
             for (int k = 0; k <= RA_SUBS; k++) ip_draw_between(&ip_kcur, &kpred, (double)k / RA_SUBS, ra_sub[k]);
             ra_nsub = RA_SUBS;
         }

@@ -3,7 +3,10 @@
 #include <stdint.h>
 /* Enhanced run-ahead (runahead.c) */
 #define RA_SUBS 16
+#define RA_WSUBS 8
 extern int ra_enabled, ra_valid, ra_nsub;
+extern int ra_wn, ra_ws_w, ra_ws_hud;
+extern uint8_t ra_wide[RA_WSUBS + 1][640 * 200];
 extern uint8_t ra_vram[320 * 200], ra_dac[768], ra_sub[RA_SUBS + 1][288 * 144];
 #include "interp.h"
 extern ip_keyframe ra_kpred;

@@ -10,6 +10,7 @@ extern ip_keyframe ip_kprev, ip_kcur;
 void ip_init(void);
 void ip_hook(int phase);
 void ip_capture(ip_keyframe *k);
+void ip_draw_view(const ip_keyframe *a, const ip_keyframe *b, double alpha, int ox, int oy, uint8_t *out);
 void ip_draw_between(const ip_keyframe *a, const ip_keyframe *b, double alpha, uint8_t *out);
 int ip_ready(void);
 void ip_render(double alpha);

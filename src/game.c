@@ -871,7 +871,7 @@ static uint8_t ask_yn(void)
     do { c = (uint8_t)toupper(tp_readkey()); B(0x1c25) = c; } while (c != 0x1b && c != 'N' && c != 'Y');
     return c;
 }
-/* Enhanced fix (m_fix_prompts): the key that opened a Y/N prompt (Esc, F10) stays down in the
+/* Fix (m_fix_prompts, on in both modes of the player build; off in the differential tests): the key that opened a Y/N prompt (Esc, F10) stays down in the
  * key snapshot, because the timer does not poll the keys while the prompt is up and the ticks
  * it counts meanwhile let the next frame skip its wait (and with it the poll): answering N
  * reopened the prompt at once, for ever.  The original does the same (s0000_42c1 / s14b1_012a /
@@ -1011,6 +1011,20 @@ void (*m_interp_hook)(int phase);
 
 /* the scene part of s0000_3e7a: map layers, actors, player, shots, front layer and actors, boss
  * health bar (zone 5) into screen_buf0 */
+int m_scene_no_boss_bar;    /* Enhanced wide views draw the bar themselves (m_boss_bar_end) */
+int m_in_session;           /* the 27 Hz play loop is running (for the Enhanced views) */
+
+/* the boss health bar's last x (it spans view x 5..end, y 5..8, colour 0Fh - x / 16), or 0 */
+int m_boss_bar_end(void)
+{
+    if (B(0xf72c) != 5) return 0;
+    for (int i = 1; i <= 0x6e; i++) {
+        uint16_t t = ACT(i); uint8_t ty = B(t);
+        if (ty == 0x3a || ty == 0x3d || ty == 0x46 || ty == 0x48) return SB(t + 0x12) > 0 ? SB(t + 0x12) + 5 : 0;
+    }
+    return 0;
+}
+
 void m_draw_scene(void)
 {
     g_draw_layer(0xf2ea, 0);
@@ -1019,7 +1033,7 @@ void m_draw_scene(void)
     e_draw_shots();
     g_draw_layer(0xf2f4, 1);
     e_draw_front();
-    if (B(0xf72c) == 5) {
+    if (B(0xf72c) == 5 && !m_scene_no_boss_bar) {
         for (W(0x18f0) = 1; ; W(0x18f0)++) {
             uint16_t t = ACT(W(0x18f0));
             uint8_t ty = B(t);
@@ -1576,6 +1590,7 @@ void m_session(void)
     m_level_intro();
     B(0x1c23) = 0;
     int rec = tp_argc > 1 && !strcmp(tp_argv[1], "*DEMOSAVE*");
+    m_in_session = 1;
     do {
         if (rec) m_demo_record();
         if (demo_play) m_demo_play();
@@ -1587,6 +1602,7 @@ void m_session(void)
         if (keysnap(1)) m_quit_prompt();
         if (demo_play && keys_held > 0) m_quit_prompt();
     } while (!B(0x1c23));
+    m_in_session = 0;
 }
 
 /* Enhanced run-ahead (runahead.c): called from inside the tick wait of m_frame_render (frame n
