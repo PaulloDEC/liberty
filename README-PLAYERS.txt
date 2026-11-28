@@ -22,3 +22,7 @@ overlay).  Picture options: filter = sharp / nearest / smooth, integer,
 scale, aspect, vsync.
 Sound: choose Sound Blaster in the game's setup screen for music and digital effects
 (PC speaker effects otherwise).
+
+Decaf Mode: press F12 while playing (or set decaf = 1 in harryport.ini) for gentler movement:
+smaller steps, a short tap moves one step, slower running, the jetpack keeps your momentum and
+letting go of it eases into the fall.  The decaf_* settings tune it.

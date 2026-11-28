@@ -23,7 +23,7 @@ int mn_wide_w;
 uint8_t *mn_wide_px;                    /* mn_wide_w x 200 */
 
 static struct { int w, h; uint8_t *px; } glyph[128];
-static int font_ok;
+static int font_ok;     /* (loaded whenever the files are there, also in Original mode, for notes) */
 static uint8_t *menu_px;                /* 320x200 */
 
 static FILE *lib_open(const char *name)
@@ -72,7 +72,6 @@ static uint8_t *load_pcx(const char *name, int *w, int *h)
 void mn_init(int enhanced)
 {
     mn_enabled = 0;
-    if (!enhanced) return;
     long n; uint8_t *d = read_all("menufont.jft", &n);
     if (d) {
         long p = 0;
@@ -92,7 +91,7 @@ void mn_init(int enhanced)
     mn_wide_px = load_pcx("mainmenw.pcx", &w, &h);
     if (mn_wide_px && (h != 200 || w < 320 || w > 640)) { free(mn_wide_px); mn_wide_px = NULL; }
     if (mn_wide_px) mn_wide_w = w;
-    mn_enabled = font_ok && menu_px;
+    mn_enabled = enhanced && font_ok && menu_px;
     if (!mn_enabled && (font_ok || menu_px || mn_wide_px))
         fprintf(stderr, "liberty/: menu art incomplete (needs menufont.jft and mainmenu.pcx)\n");
 }
@@ -132,4 +131,22 @@ void mn_main_menu(void)
     for (int i = 0; i < 7; i++)
         mn_text(120, 43 + 15 * i, items[i], i == 5 ? yellow : white, 2);
     mn_wide_active = mn_wide_px != NULL;
+}
+
+/* text into a 32-bit picture (the platform's on-screen notes); 0 if there is no font */
+int mn_text_rgb(uint32_t *buf, int bw, int bh, int x, int y, const char *s, uint32_t body, uint32_t edge)
+{
+    if (!font_ok) return 0;
+    for (; *s; s++) {
+        unsigned c = (unsigned char)*s & 0x7f;
+        for (int r = 0; r < glyph[c].h; r++)
+            for (int k = 0; k < glyph[c].w; k++) {
+                uint8_t v = glyph[c].px[r * glyph[c].w + k];
+                int px = x + k, py = y + r;
+                if (!v || px < 0 || py < 0 || px >= bw || py >= bh) continue;
+                buf[py * bw + px] = v == 1 ? body : edge;
+            }
+        x += glyph[c].w + 1;
+    }
+    return 1;
 }

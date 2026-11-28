@@ -19,6 +19,8 @@
 #include <string.h>
 #include <ctype.h>
 #include "settings.h"
+#include "decaf.h"
+static int clampi(int v, int a, int b) { return v < a ? a : v > b ? b : v; }
 #include "files.h"
 
 hh_settings hh_cfg = { HH_ORIGINAL, -1, 0, 0, 1, HH_SHARP, 0, 1, -1, -1, -1, -1, -1, 1, -1 };
@@ -61,7 +63,20 @@ static const char *DEFAULT_TEXT =
     "hud = on\n"
     "# menus = new (menus written with real text, from the liberty folder when it is there) or\n"
     "#         original (the DOS pictures); auto = new in enhanced mode\n"
-    "menus = auto\n";
+    "menus = auto\n"
+    "# Decaf Mode: gentler movement (F12 switches it on and off while playing; never in demos)\n"
+    "decaf = 0\n"
+    "#   running speed in pixels a frame (the DOS game: 8), the first steps of a walk (8),\n"
+    "#   falling: gravity in 16ths of a pixel a frame a frame (16) and top speed (15),\n"
+    "#   the jetpack's lift at take-off, 0..15 (0), and holding brief taps until seen (0)\n"
+    "decaf_run_speed = 6\n"
+    "decaf_min_step = 4\n"
+    "decaf_gravity = 10\n"
+    "decaf_fall_max = 10\n"
+    "decaf_launch_lift = 6\n"
+    "decaf_tap_latch = 1\n"
+    "#   frames standing still after the first step of a walk, so a short tap is one step\n"
+    "decaf_step_pause = 1\n";
 
 static char *trim(char *s)
 {
@@ -93,6 +108,14 @@ static void apply(const char *k, const char *v)
     }
     else if (!strcmp(k, "hud")) hh_cfg.hud = !strcmp(v, "off") || !strcmp(v, "0") ? 0 : !strcmp(v, "overlay") ? 2 : 1;
     else if (!strcmp(k, "menus")) hh_cfg.menus = !strcmp(v, "new") ? 1 : !strcmp(v, "original") ? 0 : -1;
+    else if (!strcmp(k, "decaf")) decaf_on = atoi(v) != 0 || !strcmp(v, "on");
+    else if (!strcmp(k, "decaf_run_speed")) decaf_cfg.run_speed = clampi(atoi(v), 1, 16);
+    else if (!strcmp(k, "decaf_min_step")) decaf_cfg.min_step = clampi(atoi(v), 1, 16);
+    else if (!strcmp(k, "decaf_gravity")) decaf_cfg.gravity = clampi(atoi(v), 1, 64);
+    else if (!strcmp(k, "decaf_fall_max")) decaf_cfg.fall_max = clampi(atoi(v), 1, 15);
+    else if (!strcmp(k, "decaf_launch_lift")) decaf_cfg.launch_lift = clampi(atoi(v), 0, 15);
+    else if (!strcmp(k, "decaf_step_pause")) decaf_cfg.step_pause = clampi(atoi(v), 0, 10);
+    else if (!strcmp(k, "decaf_tap_latch")) decaf_cfg.tap_latch = atoi(v) != 0;
     else if (!strcmp(k, "aspect")) hh_cfg.aspect = strcmp(v, "square") != 0;
 }
 

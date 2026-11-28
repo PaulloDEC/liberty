@@ -24,6 +24,7 @@
 #include "interp.h"
 #include "runahead.h"
 #include "wide.h"
+#include "decaf.h"
 
 extern int16_t e_1cc3_prev_dx, e_1cc3_prev_dy;
 extern uint16_t e_4965_cx;
@@ -93,6 +94,7 @@ static void run(void)
     memcpy(dac, g_dac, 768);
     uint16_t crtc = g_crtc_start;
     int16_t pdx = e_1cc3_prev_dx, pdy = e_1cc3_prev_dy; uint16_t cx = e_4965_cx;
+    static uint8_t dstate[256]; decaf_save(dstate);       /* Decaf Mode's own state */
     void (*h_idle)(void) = tp_idle_hook; void (*h_delay)(uint16_t) = tp_delay_hook;
     int (*h_rk)(void) = tp_readkey_hook, (*h_kp)(void) = tp_keypressed_hook;
     void (*h_halt)(int) = tp_halt_hook, (*h_rte)(int) = tp_runerror_hook, (*h_kbb)(int) = m_kb_bios_hook;
@@ -134,6 +136,7 @@ static void run(void)
     memcpy(g_dac, dac, 768);
     g_crtc_start = crtc;
     e_1cc3_prev_dx = pdx; e_1cc3_prev_dy = pdy; e_4965_cx = cx;
+    decaf_restore(dstate);
     ra_valid = r == 1;
 }
 

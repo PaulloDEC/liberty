@@ -28,6 +28,7 @@
 #include "runahead.h"
 #include "wide.h"
 #include "menus.h"
+#include "decaf.h"
 #include "h5boot.h"
 #include "vf.h"
 #include "carnage.h"
@@ -97,7 +98,39 @@ static int set1(SDL_Scancode s)
     return 0;
 }
 
+static void key_event_raw(int sc, int down);
+/* Decaf Mode tap latch: a key pressed and let go before a game frame has read it is held down
+ * until one has (otherwise the DOS game never notices short taps): the release waits for the
+ * first frame start (frame_sync) after a timer tick (which polls the keys) has seen the key down.
+ * Only during play: the game's frames are what lets it go again. */
+extern double t_start;
+static long tap_down_tick[0x200]; static uint8_t tap_pending[0x200], tap_down[0x200], tap_seen[0x200];
+static long frames, ticks_run;            /* ticks_run: timer ticks so far (each polls the keys) */
 static void key_event(int sc, int down)
+{
+    if (!sc) return;
+    int k = sc & 0x1ff;
+    if (down) { if (!tap_down[k]) { tap_down_tick[k] = ticks_run; tap_seen[k] = 0; } tap_down[k] = 1; tap_pending[k] = 0; }
+    else {
+        tap_down[k] = 0;
+        if (getenv("HH_TAPDBG")) fprintf(stderr, "key up %x at %.0f seen %d tick %ld/%ld\n", k, (now() - t_start) * 1000, tap_seen[k], ticks_run, tap_down_tick[k]);
+        if (decaf_active() && decaf_cfg.tap_latch && m_in_session && !tap_seen[k]) { tap_pending[k] = 1; return; }
+    }
+    key_event_raw(sc, down);
+}
+/* at each frame start (all = 0): a key the polls have seen down since it went down has now been
+ * seen by a frame; let go of the held ones.  Leaving play (all = 1): let go of everything. */
+static void tap_release(int all)
+{
+    for (int k = 0; k < 0x200; k++) {
+        /* (in_poll makes the inputs from the previous poll's snapshot: two polls are needed) */
+        if ((tap_down[k] || tap_pending[k]) && ticks_run >= tap_down_tick[k] + 2) tap_seen[k] = 1;
+        if (tap_pending[k] && (all || tap_seen[k])) { tap_pending[k] = 0; key_event_raw(k, 0);
+            if (getenv("HH_TAPDBG")) fprintf(stderr, "tap release %x at %.0f frame %ld\n", k, (now() - t_start) * 1000, frames); }
+    }
+}
+
+static void key_event_raw(int sc, int down)
 {
     if (!sc) return;
     ra_input_changed();
@@ -172,7 +205,6 @@ static void out_rect(int sw, int sh, SDL_Rect *d)
     d->w = w; d->h = h; d->x = (ow - w) / 2; d->y = (oh - h) / 2;
 }
 
-static long frames;
 extern double t_start;
 static void out_shot(void)              /* HH_OUTSHOT=n: the final window image at frame n (tests) */
 {
@@ -313,6 +345,22 @@ static void ws_update_width(void)
 static SDL_Texture *tex_ws; static int tex_ws_w;
 static uint8_t ws_canvas[WS_MAXW * 200], ws_screen[320 * 200], ws_view[288 * 144];
 
+/* short notes on the screen (e.g. "Decaf Mode on"), drawn on the final picture */
+static char osd_msg[64]; static double osd_until;
+static void osd_set(const char *m)
+{
+    snprintf(osd_msg, sizeof osd_msg, "%s", m); osd_until = now() + 1.5;
+    if (win) { char t[96]; snprintf(t, sizeof t, "Halloween Harry - %s", m); SDL_SetWindowTitle(win, t); }
+}
+static void osd(uint32_t *buf, int w)
+{
+    if (!osd_msg[0]) return;
+    if (now() > osd_until) { osd_msg[0] = 0; if (win) SDL_SetWindowTitle(win, "Halloween Harry"); return; }
+    int tw = mn_text_width(osd_msg), x = w - tw - 6;
+    for (int y = 2; y < 17; y++) for (int k = x - 3; k < w - 3; k++) if (k >= 0) buf[y * w + k] = 0xff000000u;
+    mn_text_rgb(buf, w, 200, x, 3, osd_msg, 0xffffffffu, 0xff8080a0u);
+}
+
 static void present(void)
 {
     if (shot_ms > 0 && (now() - t_start) * 1000 >= next_shot_ms) { next_shot_ms += shot_ms; shot_now(); }
@@ -372,7 +420,7 @@ static void present(void)
                 tex_ws = SDL_CreateTexture(ren, SDL_PIXELFORMAT_ARGB8888, SDL_TEXTUREACCESS_STREAMING, ws_w, 200);
                 tex_ws_w = ws_w;
             }
-            if (tex_ws) { SDL_UpdateTexture(tex_ws, NULL, wpx, ws_w * 4); output(tex_ws, ws_w, 200); }
+            if (tex_ws) { osd(wpx, ws_w); SDL_UpdateTexture(tex_ws, NULL, wpx, ws_w * 4); output(tex_ws, ws_w, 200); }
             else wide = 0;
         }
     }
@@ -391,9 +439,10 @@ static void present(void)
             tex_ws = SDL_CreateTexture(ren, SDL_PIXELFORMAT_ARGB8888, SDL_TEXTUREACCESS_STREAMING, ws_w, 200);
             tex_ws_w = ws_w;
         }
-        if (tex_ws) { SDL_UpdateTexture(tex_ws, NULL, wpx, ws_w * 4); output(tex_ws, ws_w, 200); wide = 1; }
+        if (tex_ws) { osd(wpx, ws_w); SDL_UpdateTexture(tex_ws, NULL, wpx, ws_w * 4); output(tex_ws, ws_w, 200); wide = 1; }
     }
     if (ren && !wide) {
+        osd(px, 320);
         SDL_UpdateTexture(tex, NULL, px, 320 * 4);
         output(tex, 320, 200);
     }
@@ -429,6 +478,14 @@ static void pump(void)
             int down = e.type == SDL_KEYDOWN;
             if (down && e.key.keysym.scancode == 40 && (e.key.keysym.mod & KMOD_ALT)) {     /* Alt+Enter */
                 if (!e.key.repeat) SDL_SetWindowFullscreen(win, (SDL_GetWindowFlags(win) & SDL_WINDOW_FULLSCREEN_DESKTOP) ? 0 : SDL_WINDOW_FULLSCREEN_DESKTOP);
+                break;
+            }
+            if (down && e.key.keysym.scancode == SDL_SCANCODE_F12 && !(e.key.keysym.mod & (KMOD_CTRL | KMOD_ALT | KMOD_SHIFT))) {
+                /* F12 alone: Decaf Mode (Ctrl+Alt+RShift+F12 is still the game's own debug key) */
+                if (!e.key.repeat) {
+                    decaf_on = !decaf_on;
+                    osd_set(decaf_on ? "Decaf Mode on" : "Decaf Mode off");
+                }
                 break;
             }
             int sc = set1(e.key.keysym.scancode);
@@ -480,7 +537,7 @@ static void run_timers(void)
 {
     double t = now();
     int n = 0;
-    while (t >= t_next_tick && n < 8) { t_tick_due = t_next_tick; mod_timer_tick(); t_next_tick += TICK; n++; }
+    while (t >= t_next_tick && n < 8) { t_tick_due = t_next_tick; mod_timer_tick(); t_next_tick += TICK; n++; ticks_run++; }
     if (t > t_next_tick + 1.0) t_next_tick = t;           /* after a stall, don't race */
 }
 
@@ -489,6 +546,7 @@ static void idle(void)
     script_keys_ex(1);
     pump();
     run_timers();
+    if (!m_in_session) tap_release(1);
     ra_service();
     /* in-between pictures as often as the display takes them (vsync paces), at most 300/s */
     if (now() - t_last_present >= ((ip_enabled && ip_ready()) || (ra_enabled && ra_valid) ? 1.0 / 300 : 1.0 / 70)) present();
@@ -503,6 +561,7 @@ static const char *blaster_env(void) { return "A220 I7 D1 T3"; }
 
 static void frame_sync(void)
 {
+    tap_release(0);
     {   /* HH_TELEPORT=frame,x,y (tests): put the player there at that frame */
         static int tf = -2, tx, ty;
         if (tf == -2) { const char *e = getenv("HH_TELEPORT"); tf = -1; if (e) sscanf(e, "%d,%d,%d", &tf, &tx, &ty); }
@@ -517,6 +576,8 @@ static void frame_sync(void)
      * plain present of it here would step back in time */
     if (!(ip_enabled || ra_enabled)) present();
     frames++;
+    { static int pt = -1; if (pt < 0) pt = getenv("HH_PTRACE") != NULL;      /* (tests) */
+      if (pt && m_in_session) fprintf(stderr, "pt %ld %.0f x=%d y=%d st=%d\n", frames, (now() - t_start) * 1000, I(0x734f), I(0x7351), B(0x98ac)); }
     if (shot_every && frames % shot_every == 0) shot();
     script_keys();
     if (max_frames && frames >= max_frames) { fprintf(stderr, "frame limit\n"); quit_all(); }

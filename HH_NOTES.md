@@ -489,3 +489,36 @@ back to Original behaviour.  Harry-specific notes on what each needs:
   - easing / coyote time when the jetpack is released instead of an instant max-speed fall.
   Likely touches the player tick (s0000_230d), walk/fall/jet states and the half-tile collision
   assumptions; demos and Original mode must stay bit-exact, so it needs its own code paths.
+
+## Decaf Mode (Phase 6, first pass, 2026-11-28 night)
+decaf.c + hooks in m_player_tick (game.c) + the tap latch and F12 in sdl_main.c.  Switch: F12
+alone (Ctrl+Alt+RShift+F12 stays the game's debug key) or harryport.ini decaf = 1; an on-screen
+note (menu font, top right) and the window title say which.  Off during demos (playing or
+recording): demo shots identical with decaf = 1.  Run-ahead saves/restores decaf's C state
+(decaf_save; RACHECK clean over a scripted run with walking, taps and jetpack).
+What the DOS game does (measured with HH_PTRACE, which logs frame, ms, x, y, state):
+  - walking = 8 px a frame (216 px/s); entering walk from stand costs a frame with no movement;
+  - in_poll makes the inputs from the PREVIOUS poll's key snapshot, so a key must be down for two
+    timer ticks and then a frame must start: taps under ~55-75 ms are lost, 60 ms gives 8 px,
+    100 ms 16 px;
+  - jetpack from running: drift reset to 0, lift from 0 (dy = lift / 3), so ~3 frames stalled
+    then a slow ramp; NB the jet loop moves up 1 px per step for max(|dx|, |dy|) steps, so
+    sideways drift also speeds the climb (kept as is);
+  - letting go: jet state -> 0 (lift and drift zeroed), next tick 0 -> 7 before the state code,
+    fall speed +1 px a frame up to 15.
+Decaf (defaults; all in harryport.ini decaf_*):
+  - walk: min_step 4, step_pause 1 frame of standing, min_step again, then run_speed 6; the
+    first step happens in the same frame as stand -> walk.  Measured: taps of 5..60 ms = 4 px,
+    100 ms = 8, 150 ms = 14, then 6 a frame;
+  - tap latch (decaf_tap_latch): a released key whose down two polls and a frame start have not
+    seen yet is held (tap_pending) and let go at the first frame start after they have;
+  - into the jetpack: drift = walk direction x run_speed x 3 (or 3/2 of the fall drift), lift at
+    least launch_lift 6: running into it keeps going and climbs at once;
+  - out of it / off a ledge: decaf_fall: vertical speed in 1/16 px, starting at -(lift / 3) px
+    (still climbing when let go), gravity 10/16 px per frame per frame, top speed 10 px a frame;
+    the fall drift starts from the jet drift x 2/3 or the run speed x 2 and keeps going without
+    a key (it decays by 1 a frame as in the DOS game), walls stop it.
+Things to watch (not seen yet): x positions that are no longer multiples of 8 (walking 6 px) --
+nothing in the code tests alignment (grepped), but lifts, doors and shops are worth trying;
+the decaf fall has no "hold Down to drop faster"; the jet's own physics are unchanged apart
+from the launch.

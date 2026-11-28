@@ -7,6 +7,7 @@
 #include "units.h"
 #include "sys.h"
 #include "input.h"
+#include "decaf.h"
 #include <stdio.h>
 #include <string.h>
 #include <ctype.h>
@@ -601,11 +602,13 @@ void m_player_tick(void)
     PL_B(R_11) = 0;
     PL_W(0x24) = weapon == 1 ? 0 : 0xffff;
     if (e_player_touches(0x29) && in_up) PL_W(0x24) = 0xffff;
+    int dc = decaf_active();               /* Decaf Mode: its own walking and falling */
+    if (dc) decaf_before();
     switch (player_state) {
     case 0x00: m_state_stand(); break;
-    case 0x0a: m_state_walk_left(); break;
-    case 0x0b: m_state_walk_right(); break;
-    case 0x07: m_state_fall(); break;
+    case 0x0a: if (dc) decaf_walk(-1, 0x146, 1, in_left); else m_state_walk_left(); break;
+    case 0x0b: if (dc) decaf_walk(1, 0x144, 0, in_right); else m_state_walk_right(); break;
+    case 0x07: if (dc) decaf_fall(); else m_state_fall(); break;
     case 0x0f: m_state_jet(); break;
     case 0x0c: m_state_duck(); break;
     case 0x12: m_state_die_blast(); break;
@@ -615,6 +618,14 @@ void m_player_tick(void)
     case 0x11: m_state_respawn(); break;
     case 0x15: m_state_shop(); break;
     case 0x16: m_state_lift(); break;
+    }
+    if (dc) {
+        decaf_after();
+        if (decaf_walk_now()) {            /* the first step of a walk, in the frame it starts */
+            decaf_before();
+            if (player_state == 0x0b) decaf_walk(1, 0x144, 0, in_right); else decaf_walk(-1, 0x146, 1, in_left);
+            decaf_after();
+        }
     }
     if (health <= 0 && dying == 0) dying = 3;
     PL_W(0x2a) = in_fire ? 0x0a : 0;
