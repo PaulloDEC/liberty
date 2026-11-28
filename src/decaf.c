@@ -43,7 +43,7 @@ static struct {
     int jet_fall;                /* the jetpack just let go (its fall momentum is set) */
 } st;
 
-_Static_assert(sizeof st <= 256, "run-ahead keeps 256 bytes");
+typedef char decaf_state_fits[sizeof st <= 256 ? 1 : -1];   /* run-ahead keeps 256 bytes */
 void decaf_save(void *buf) { memcpy(buf, &st, sizeof st); }
 void decaf_restore(const void *buf) { memcpy(&st, buf, sizeof st); }
 int decaf_state_size(void) { return (int)sizeof st; }
