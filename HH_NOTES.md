@@ -355,6 +355,15 @@ timing depends on CPU speed vs retrace length (port: one step per frame).
   run (with re-predictions).  Demo outcome unchanged (playfield shots identical; HUD score
   digits differ between any two runs, pre-existing timing dependence).  m_spec_frame must be
   kept in step with m_frame_render/m_session.
+- 2026-11-28 fix (Paul, Steam Deck): moving things juddered with framerate high.  Two causes,
+  both in sdl_main.c: (1) frame_sync still presented the plain frame, which with run-ahead is
+  one step BEHIND the in-between pictures just shown (every frame stepped back ~4 px, at 60 Hz
+  every other refresh); now skipped when interpolation or run-ahead is on.  (2) alpha was timed
+  from when the wait-ending tick was noticed, which a vsync-blocked present delays by up to a
+  refresh; now from when that tick was due (t_tick_due), i.e. the even 27 Hz timeline.
+  Test tools: HH_MOTION=1 logs the camera x actually shown per present; HH_FAKEVSYNC=hz makes
+  presents block like vsync on the dummy driver.  After: 60 and 90 Hz traces move evenly
+  (3-4.5 px / 2.5-3 px per refresh), no reversals except the demo's own turn.
 - Next: Phase 3 (16:9 widescreen, HUD off).
 
 ## 12. Enhanced-port target (from Paul's "Lattice" feature list, 2026-11-27)

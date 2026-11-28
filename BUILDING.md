@@ -46,7 +46,8 @@ gets the new settings added on start.
 
 Test switches: HH_OUTSHOT=n (window image at frame n), HH_IPCHECK=1 (each in-between redraw
 at alpha 1 must equal the real frame and leave memory untouched), HH_RACHECK=1 (each
-predicted frame must equal the real one when no key changed), HH_IPTRACE=1.
+predicted frame must equal the real one when no key changed), HH_IPTRACE=1, HH_MOTION=1
+(camera position actually shown at each present), HH_FAKEVSYNC=hz (presents wait like vsync).
 
 ## Automatic builds on GitHub (Actions)
 `.github/workflows/build.yml` builds Windows and Linux versions on GitHub's machines whenever

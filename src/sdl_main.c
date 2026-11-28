@@ -9,6 +9,7 @@
  * k frames; HH_KEYS="frame:+sc,frame:-sc,..." scripted key presses (set-1 scancodes, hex). */
 #include <SDL.h>
 #include <stdio.h>
+#include <math.h>
 #include <stdlib.h>
 #include <string.h>
 #include <setjmp.h>
@@ -61,7 +62,7 @@ static SDL_Window *win; static SDL_Renderer *ren; static SDL_Texture *tex;
 static SDL_AudioDeviceID adev;
 static SDL_GameController *pad;
 static jmp_buf halt_jb; static int halt_code;
-static double t_next_tick, t_last_present, t_sync;
+static double t_next_tick, t_last_present, t_sync, t_tick_due;
 #define TICK (mod_pit_divisor / 1193182.0)              /* HARRY5: 5555h, 54.6 Hz; front end 54 Hz */
 static int bios_mode; static uint16_t bios_q[32]; static int bios_n;
 static long max_frames, shot_every;
@@ -186,6 +187,13 @@ static void out_shot(void)              /* HH_OUTSHOT=n: the final window image 
     }
     free(b);
 }
+static void fake_vsync(void)            /* HH_FAKEVSYNC=hz: present blocks like vsync (tests) */
+{
+    static double hz = -1; if (hz < 0) { const char *e = getenv("HH_FAKEVSYNC"); hz = e ? atof(e) : 0; }
+    if (hz <= 0) return;
+    double t = now(), next = (floor(t * hz) + 1) / hz;
+    while (now() < next) SDL_Delay(0);
+}
 static void output(SDL_Texture *src, int sw, int sh)
 {
     SDL_Rect d;
@@ -214,7 +222,7 @@ static void output(SDL_Texture *src, int sw, int sh)
             SDL_SetRenderTarget(ren, NULL);
             SDL_RenderCopy(ren, sharp_tex, NULL, &d);
             out_shot();
-            SDL_RenderPresent(ren);
+            fake_vsync(); SDL_RenderPresent(ren);
             return;
         }
         can_target = 0;
@@ -222,7 +230,7 @@ static void output(SDL_Texture *src, int sw, int sh)
     SDL_SetTextureScaleMode(src, f == HH_SMOOTH || f == HH_SHARP ? SDL_ScaleModeLinear : SDL_ScaleModeNearest);
     SDL_RenderCopy(ren, src, NULL, &d);
     out_shot();
-    SDL_RenderPresent(ren);
+    fake_vsync(); SDL_RenderPresent(ren);
 }
 
 /* text mode: 80x25 cells of 8x16 (the 8x8 code page 437 glyphs doubled vertically), CGA colours,
@@ -292,18 +300,27 @@ static void present(void)
     uint16_t st = (uint16_t)(g_crtc_start * 4);  /* CRTC display start (chain-4: in 4-byte units) */
     if (ahead) for (int i = 0; i < 320 * 200; i++) px[i] = pal[ra_vram[i]];
     else for (int i = 0; i < 320 * 200; i++) px[i] = pal[v[(uint16_t)(st + i)]];
+    static int mtrace = -1; if (mtrace < 0) mtrace = getenv("HH_MOTION") != NULL;
+    double shown_cx = cam_x;                     /* HH_MOTION: the camera x actually shown */
+    if (ahead) shown_cx = ra_kpred.cx;
     if (ahead && ra_nsub) {
         double a = (now() - t_sync) / (2 * TICK);
         int k = (int)(a * ra_nsub + 0.5); if (k < 0) k = 0; if (k > ra_nsub) k = ra_nsub;
+        shown_cx = ip_kcur.cx + (ra_kpred.cx - ip_kcur.cx) * (double)k / ra_nsub;
         for (int y = 0; y < 144; y++) for (int x = 0; x < 288; x++) px[y * 320 + 16 + x] = pal[ra_sub[k][y * 288 + x]];
     } else if (!ahead && ip_enabled && ip_ready()) {              /* Enhanced: in-between picture of the play area */
-        ip_render((now() - t_sync) / (2 * TICK));
+        double a = (now() - t_sync) / (2 * TICK);
+        ip_render(a);
+        if (a > 1) a = 1;
+        if (a < 0) a = 0;
+        shown_cx = ip_kprev.cx + (ip_kcur.cx - ip_kprev.cx) * a;
         for (int y = 0; y < 144; y++) for (int x = 0; x < 288; x++) px[y * 320 + 16 + x] = pal[ip_view[y * 288 + x]];
     }
     if (ren) {
         SDL_UpdateTexture(tex, NULL, px, 320 * 4);
         output(tex, 320, 200);
     }
+    if (mtrace) fprintf(stderr, "motion %.2f %.2f %s\n", (now() - t_start) * 1000, shown_cx, ahead ? "ra" : ip_ready() ? "ip" : "real");
     t_last_present = now();
 }
 
@@ -380,7 +397,7 @@ static void run_timers(void)
 {
     double t = now();
     int n = 0;
-    while (t >= t_next_tick && n < 8) { mod_timer_tick(); t_next_tick += TICK; n++; }
+    while (t >= t_next_tick && n < 8) { t_tick_due = t_next_tick; mod_timer_tick(); t_next_tick += TICK; n++; }
     if (t > t_next_tick + 1.0) t_next_tick = t;           /* after a stall, don't race */
 }
 
@@ -398,8 +415,14 @@ static void idle(void)
 /* called at the 27 Hz frame sync of the original's render routine */
 static void frame_sync(void)
 {
-    t_sync = now();
-    present();
+    /* the in-between pictures are timed from when the tick that ended the wait was due, not from
+     * when it was noticed (a vsync-blocked present can delay that by most of a refresh), so the
+     * motion follows the game's own even 27 Hz timeline */
+    double t = now();
+    t_sync = t - t_tick_due < 2 * TICK ? t_tick_due : t;
+    /* with in-between pictures or run-ahead, the screen already shows this frame (or later): a
+     * plain present of it here would step back in time */
+    if (!(ip_enabled || ra_enabled)) present();
     frames++;
     if (shot_every && frames % shot_every == 0) shot();
     script_keys();

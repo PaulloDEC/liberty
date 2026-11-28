@@ -35,7 +35,8 @@ uint8_t ra_vram[320 * 200];         /* its screen (as shown: from the CRTC start
 uint8_t ra_dac[768];
 uint8_t ra_sub[RA_SUBS + 1][288 * 144];   /* play area at alpha k/RA_SUBS from frame n to n+1 */
 int ra_nsub;                        /* 0: no in-between pictures made */
-static ip_keyframe kpred;
+ip_keyframe ra_kpred;
+#define kpred ra_kpred
 
 static jmp_buf jb;
 static int spec, need, check, checkable;
