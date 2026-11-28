@@ -28,7 +28,7 @@ uint8_t g_alloc_para(uint32_t pseg, uint16_t size);
 void g_load_frames(uint32_t pname); void g_load_icons(uint32_t pname); void g_load_tiles(uint32_t pname);
 void g_load_font(uint32_t pname); void g_load_bigfont(uint32_t pname);
 void g_bigtext(uint16_t x, uint16_t y, uint32_t str);
-void g_screen(int on); extern void (*g_screen_hook)(int on);
+void g_screen(int on); extern void (*g_screen_hook)(int on); extern int g_screen_on;
 extern uint8_t g_video_mode; void g_text_mode(void); void g_gotoxy(uint8_t x, uint8_t y);
 void g_tty_write(const char *s, int newline);
 #endif

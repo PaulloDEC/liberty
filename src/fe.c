@@ -69,10 +69,16 @@ int fe_boot(const fe_module *m)
 void fe_set_palette(uint16_t pal) { g_set_palette(((uint32_t)DSEG << 16) | pal); }
 
 /* s00ec_0619: fade the working palette to black (with "music fade" the music volume drops too) */
+int fe_clean_fades;      /* Enhanced (fades = clean): a fade of a picture nobody can see is instant */
 void fe_fade_out(void)
 {
     B(FE->cyc_on) = 0;
     memmove(LP(DSEG, U.pal_cur), LP(DSEG, U.pal_work), 0x300);
+    if (fe_clean_fades && !g_screen_on && !(FE->music_fade && B(FE->music_fade))) {
+        memset(LP(DSEG, U.pal_cur), 0, 0x300);
+        fe_set_palette(U.pal_cur);
+        return;
+    }
     uint8_t done;
     do {
         done = 1;

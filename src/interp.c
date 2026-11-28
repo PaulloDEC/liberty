@@ -12,6 +12,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <math.h>
 #include "h5vars.h"
 #include "gfx.h"
 #include "game.h"
@@ -42,6 +43,13 @@ void ip_capture(ip_keyframe *k)
     }
 }
 
+static int exact_bg;     /* the self-test: the backdrop exactly as the game places it */
+static double lerpd(int16_t a, int16_t b, double t, int lim)
+{
+    int d = b - a;
+    if (d > lim || d < -lim) return b;
+    return b - d * (1.0 - t);
+}
 static int16_t lerp(int16_t a, int16_t b, double t, int lim)
 {
     int d = b - a;
@@ -61,7 +69,7 @@ void ip_hook(int phase)
             static long n, bad;
             uint16_t bs = (uint16_t)(screen_buf0 >> 16), bo = (uint16_t)screen_buf0;
             uint8_t dac0[768]; memcpy(dac0, g_dac, 768);
-            ip_render(1.0);
+            exact_bg = 1; ip_render(1.0); exact_bg = 0;
             int diff = 0;
             for (int y = 0; y < 144; y++) for (int x = 0; x < 288; x++)
                 diff += ip_view[y * 288 + x] != *LP(bs, (uint16_t)(bo + y * 0x198 + x));
@@ -93,12 +101,20 @@ void ip_draw_between(const ip_keyframe *ka, const ip_keyframe *kb, double alpha,
     memcpy(dac_save, g_dac, 768);
     /* camera, then the layer scroll positions exactly as m_camera derives them */
     int16_t cx = lerp(ka->cx, kb->cx, alpha, 64), cy = lerp(ka->cy, kb->cy, alpha, 64);
-    if (trace) fprintf(stderr, "ip f%u a=%.2f cam %d,%d player %d,%d\n", kb->frame, alpha, cx, cy,
-                       lerp(ka->x[0], kb->x[0], alpha, 48), lerp(ka->y[0], kb->y[0], alpha, 48));
     W(0x055e) = (uint16_t)cx; W(0x0560) = (uint16_t)cy;
     FGL_SX = (uint16_t)cx; FGL_SY = (uint16_t)cy;
+    /* the parallax backdrop: the game moves it at a quarter of the camera's speed in whole
+     * 2-pixel steps ((cam >> 2) & FFFEh), which taken from the in-between camera would still
+     * jump 2 px a few times a second.  In between pictures it follows the in-between camera at a
+     * quarter speed to the pixel (centred on the game's even steps), so it glides as well. */
     if (map_bgmode) { BGL_SX = FGL_SX; BGL_SY = FGL_SY; }
-    else { BGL_SX = (uint16_t)((FGL_SX >> 2) & 0xfffe); BGL_SY = (uint16_t)((FGL_SY >> 2) & 0xfffe); }
+    else {
+        double ex = lerpd(ka->cx, kb->cx, alpha, 64), ey = lerpd(ka->cy, kb->cy, alpha, 64);
+        int bx = (int)floor(ex / 4.0 - 0.5), by = (int)floor(ey / 4.0 - 0.5);
+        BGL_SX = (uint16_t)(bx < 0 ? 0 : bx); BGL_SY = (uint16_t)(by < 0 ? 0 : by);
+        if (exact_bg) { BGL_SX = (uint16_t)((FGL_SX >> 2) & 0xfffe); BGL_SY = (uint16_t)((FGL_SY >> 2) & 0xfffe); }
+    }
+    if (trace) fprintf(stderr, "ip f%u a=%.2f cam %d,%d bg %d,%d\n", kb->frame, alpha, cx, cy, BGL_SX, BGL_SY);
     for (int i = 0; i < IP_NREC; i++) {
         uint16_t a = rec_at(i);
         W(a + R_13)--;

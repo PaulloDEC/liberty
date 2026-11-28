@@ -51,6 +51,7 @@ static struct {
     uint8_t slide, porta;        /* F69A, F6A2 */
     uint16_t target;             /* F6AA */
     uint16_t muted;              /* F612 */
+    uint32_t trig;               /* (port) counts sample starts, for the Enhanced mixer */
 } c[4];
 static uint16_t note_step[36];                     /* F6B6 (index note + 12) */
 static uint32_t cconst;                            /* F6FE / F700 */
@@ -250,7 +251,7 @@ void sb_sfx(int ch, int vol, int pitch, int id)                  /* s133d_0436 *
 {
     if (ch < 0 || ch > 3 || id < 0 || id >= SB_MAX_SFX || !sfx[id]) return;
     uint8_t n12 = (uint8_t)(pitch + 12);
-    c[ch].frac0 = 0; c[ch].pos = 0; c[ch].src = (uint16_t)(100 + id);
+    c[ch].frac0 = 0; c[ch].pos = 0; c[ch].src = (uint16_t)(100 + id); c[ch].trig++;
     c[ch].end = sfx_end[id]; c[ch].loopst = 0; c[ch].looplen = 0;
     c[ch].vslide = 0; c[ch].vol = (uint8_t)vol;
     c[ch].step = n12 < 36 ? note_step[n12] : 0;
@@ -279,7 +280,7 @@ static void row_tick(void)                                       /* s133d_0030 *
         uint8_t ins = pat[si++];
         if (ins) {
             uint16_t b = (uint16_t)(2 * (uint8_t)(ins - 1));
-            c[ch].pos = 0; c[ch].src = HW(b + 2);
+            c[ch].pos = 0; c[ch].src = HW(b + 2); c[ch].trig++;
             c[ch].end = HW(b + 0x40); c[ch].loopst = HW(b + 0x7e); c[ch].looplen = HW(b + 0xbc);
             c[ch].vol = hdr[(uint16_t)((uint8_t)(ins - 1) + 0xfa)];
         }
@@ -400,17 +401,21 @@ static int prev_s;
 
 static void hq_mix(int16_t *outp, int frames)
 {
-    static double hpos[4]; static uint16_t hsrc[4], hlast_pos[4];
+    /* hpos follows each channel's position at the output rate.  A sample (re)start, by the
+     * song (in tick) or by a sound effect (sb_sfx, called by the game between our calls),
+     * bumps c[].trig: then the position starts over.  (Comparing positions around tick() alone
+     * missed the effects: they set pos = 0 outside it, so every effect after the first one on a
+     * channel was taken as already finished.) */
+    static double hpos[4]; static uint32_t htrig[4];
     static double tick_left;
     for (int f = 0; f < frames; f++) {
         if (tick_left <= 0) {
-            for (int ch = 0; ch < 4; ch++) { hlast_pos[ch] = c[ch].pos; hsrc[ch] = c[ch].src; }
             tick();
-            for (int ch = 0; ch < 4; ch++)                       /* a (re)triggered sample */
-                if (c[ch].pos != hlast_pos[ch] || c[ch].src != hsrc[ch]) hpos[ch] = c[ch].pos;
             tick_left += out_rate / 50.0;
             if (c[0].muted) { c[0].pos = 0; c[0].end = 0; hpos[0] = 0; }
         }
+        for (int ch = 0; ch < 4; ch++)
+            if (c[ch].trig != htrig[ch]) { htrig[ch] = c[ch].trig; hpos[ch] = c[ch].pos; }
         tick_left -= 1;
         int acc = 0;
         for (int ch = 0; ch < 4; ch++) {

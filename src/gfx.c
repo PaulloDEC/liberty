@@ -617,7 +617,8 @@ void g_bigtext(uint16_t x, uint16_t y, uint32_t str)
 
 /* INT 10h AX=1201h/1200h BL=36h: video refresh off / on (used to hide screen rebuilds) */
 void (*g_screen_hook)(int on);
-void g_screen(int on) { if (g_screen_hook) g_screen_hook(on); }
+int g_screen_on = 1;
+void g_screen(int on) { g_screen_on = on; if (g_screen_hook) g_screen_hook(on); }
 
 /* ---------------------------------------------------------------- text mode (80x25, B800h)
  * INT 10h AX=0003h as the BIOS does it: the text buffer is cleared to grey-on-black blanks.

@@ -1,3 +1,5 @@
+#include <stdio.h>
+#include <stdlib.h>
 /* Glue between the programs' calls into their Sound Blaster unit and sbmix.c: bank names and the
  * music volume byte come from the calling program's data segment; the platform supplies a lock
  * (the mixer runs on its audio thread). */
@@ -20,7 +22,13 @@ int snd_sfx_load(int slot, uint16_t bank_var, const char *name)
     lock(); int ok = sb_load_sfx(slot, bank, name); unlock();
     return ok;
 }
-void snd_sfx(int chan, int vol, int pitch, int slot) { if (snd_hold) return; lock(); sb_sfx(chan, vol, pitch, slot); unlock(); }
+void snd_sfx(int chan, int vol, int pitch, int slot)
+{
+    static int dbg = -1;                 /* HH_SNDTRACE=1: log effects; HH_NOSFX=1: mute them */
+    if (dbg < 0) dbg = (getenv("HH_SNDTRACE") ? 1 : 0) | (getenv("HH_NOSFX") ? 2 : 0);
+    if (snd_hold || (dbg & 2)) return;
+    if (dbg & 1) fprintf(stderr, "sfx ch%d vol%d pitch%d slot%d\n", chan, vol, pitch, slot);
+    lock(); sb_sfx(chan, vol, pitch, slot); unlock(); }
 
 void snd_music_load(uint16_t bank_var, const char *name, int halve)
 {

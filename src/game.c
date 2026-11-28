@@ -871,7 +871,17 @@ static uint8_t ask_yn(void)
     do { c = (uint8_t)toupper(tp_readkey()); B(0x1c25) = c; } while (c != 0x1b && c != 'N' && c != 'Y');
     return c;
 }
-static void ask_done(void) { kb_bios_off(); B(0x054c) = 0; }
+/* Enhanced fix (m_fix_prompts): the key that opened a Y/N prompt (Esc, F10) stays down in the
+ * key snapshot, because the timer does not poll the keys while the prompt is up and the ticks
+ * it counts meanwhile let the next frame skip its wait (and with it the poll): answering N
+ * reopened the prompt at once, for ever.  The original does the same (s0000_42c1 / s14b1_012a /
+ * s0463_bccd); the fix takes the snapshot the next poll would have taken. */
+int m_fix_prompts;
+static void ask_done(void)
+{
+    kb_bios_off(); B(0x054c) = 0;
+    if (m_fix_prompts) memmove(LP(DSEG, 0xac62), LP(DSEG, 0xf832), 0x100);
+}
 
 static void weapon_icon(void) { g_icon(weapon, 3, 0x93, 0); bgdelay = 6; }
 

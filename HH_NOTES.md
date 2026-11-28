@@ -364,6 +364,30 @@ timing depends on CPU speed vs retrace length (port: one step per frame).
   Test tools: HH_MOTION=1 logs the camera x actually shown per present; HH_FAKEVSYNC=hz makes
   presents block like vsync on the dummy driver.  After: 60 and 90 Hz traces move evenly
   (3-4.5 px / 2.5-3 px per refresh), no reversals except the demo's own turn.
+- 2026-11-28 playtest fixes (Paul):
+  * SB effects silent in Enhanced: hq_mix detected sample starts by comparing positions around
+    tick(), but sb_sfx (game thread) sets pos = 0 between mixer calls, so every effect after the
+    first on a channel looked finished.  Now c[].trig counts starts (sb_sfx and row_tick) and
+    hq_mix restarts hpos when it changes.  (Original path unaffected.)
+  * Set-up screen "BLASTER not set" on choosing S: the port's DOS environment had no BLASTER;
+    h0_blaster_hook now gives "A220 I7 D1 T3" (as DOSBox).
+  * QUIT this game (Y/N) - N reopened it forever.  The ORIGINAL HAS THIS BUG (checked in the
+    asm: s0000_42c1 sets 054Ch so the timer stops polling keys; the ticks counted meanwhile let
+    the next frame skip its wait, so the key snapshot still has Esc down).  Enhanced only
+    (m_fix_prompts): ask_done takes the snapshot the next poll would take.  Same for F10.
+  * Parallax backdrop in in-between pictures: the game steps it 2 px at a time
+    ((cam >> 2) & FFFEh), so derived from the in-between camera it still jumped at ~27 Hz.
+    Between pictures it now follows the exact in-between camera / 4, floored with a -0.5 centring
+    (HH_IPCHECK uses the exact game value so alpha 1 is still compared exactly).
+  * text_screens = skip (Enhanced default): HARRY1's text title (h1_skip_title) and CARNAGE's
+    end screen are skipped.
+  * fades = clean (Enhanced default): INT 10h 1201h/1200h BL=36h (g_screen) turns video refresh
+    off/on; the logo screens load the picture and fade it out while off, then fade in.  Real VGA
+    shows black meanwhile; DOSBox ignores the call (hence the flash-dip-fade-in).  The port now
+    shows black while off (screen_hook), and with clean fades a fade-out while the screen is
+    off is instant (fe_clean_fades) so the fade-in starts at once.
+  * Test aids: scripted keys (HH_KEYS) also feed the BIOS queue (prompts); HH_SNDTRACE,
+    HH_NOSFX.
 - Next: Phase 3 (16:9 widescreen, HUD off).
 
 ## 12. Enhanced-port target (from Paul's "Lattice" feature list, 2026-11-27)

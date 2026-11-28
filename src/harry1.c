@@ -109,12 +109,16 @@ static void mem_check(void)
     B(0x0aa4) = have < 0x88b80;            /* under 560,000: no room for Sound Blaster sound */
 }
 
+/* Enhanced (text_screens = skip): no text-mode title before the Apogee logo */
+int h1_skip_title;
+
 /* s0000_0c42 */
 void harry1_main(void)
 {
     m_load_cfg();                          /* s00f0_013f */
     /* s0000_04b0: 286 (always), VGA (always), memory */
     mem_check();
+    if (!h1_skip_title) {
     g_text_mode();
     line(""); line(""); line("");
     line("=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=");
@@ -126,6 +130,7 @@ void harry1_main(void)
     line("  Presented by Apogee Software");
     line("");
     fe_delay(2000);
+    }
     ROW = 1;
     uint8_t sb = (uint8_t)sb_probe();
     B(0x0852) = sb;

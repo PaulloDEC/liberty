@@ -16,7 +16,8 @@ Alt+Enter toggles fullscreen.  Game controllers are supported.
 Settings: harryport.ini in the game folder (made on the first run, with notes on every
 setting).  mode = original plays exactly like the DOS game; mode = enhanced turns on the
 improvements: full-quality sound mixing, smooth motion at your display's refresh rate, and
-run-ahead (less input delay).  Picture options: filter = sharp / nearest / smooth, integer,
+run-ahead (less input delay), no DOS text screens at start and exit, clean fade-ins on the
+logo screens (fades = clean), and Y/N prompts that accept N.  Picture options: filter = sharp / nearest / smooth, integer,
 scale, aspect, vsync.
 Sound: choose Sound Blaster in the game's setup screen for music and digital effects
 (PC speaker effects otherwise).

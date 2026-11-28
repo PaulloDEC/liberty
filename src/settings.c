@@ -21,7 +21,7 @@
 #include "settings.h"
 #include "files.h"
 
-hh_settings hh_cfg = { HH_ORIGINAL, -1, 0, 0, 1, HH_SHARP, 0, 1, -1, -1 };
+hh_settings hh_cfg = { HH_ORIGINAL, -1, 0, 0, 1, HH_SHARP, 0, 1, -1, -1, -1, -1 };
 
 static const char *FILE_NAME = "harryport.ini";
 static const char *DEFAULT_TEXT =
@@ -46,7 +46,13 @@ static const char *DEFAULT_TEXT =
     "framerate = auto\n"
     "# runahead = 1 shows each step one frame early, taking back the delay the in-between\n"
     "#            pictures add (more CPU); 0 = off; auto = follow mode\n"
-    "runahead = auto\n";
+    "runahead = auto\n"
+    "# text_screens = show: the DOS text title at start and the text end screen on quitting;\n"
+    "#                skip: straight to the Apogee logo / back to the desktop; auto = follow mode\n"
+    "text_screens = auto\n"
+    "# fades = original (logos appear, dip and fade in again, as the DOS game does) or clean\n"
+    "#         (logos fade up from black); auto = follow mode\n"
+    "fades = auto\n";
 
 static char *trim(char *s)
 {
@@ -67,6 +73,8 @@ static void apply(const char *k, const char *v)
     else if (!strcmp(k, "vsync")) hh_cfg.vsync = atoi(v) != 0;
     else if (!strcmp(k, "framerate")) hh_cfg.framerate = !strcmp(v, "high") ? 1 : !strcmp(v, "original") ? 0 : -1;
     else if (!strcmp(k, "runahead")) hh_cfg.runahead = !strcmp(v, "auto") ? -1 : atoi(v) != 0;
+    else if (!strcmp(k, "text_screens")) hh_cfg.text_screens = !strcmp(v, "show") ? 1 : !strcmp(v, "skip") ? 0 : -1;
+    else if (!strcmp(k, "fades")) hh_cfg.fades = !strcmp(v, "clean") ? 1 : !strcmp(v, "original") ? 0 : -1;
     else if (!strcmp(k, "aspect")) hh_cfg.aspect = strcmp(v, "square") != 0;
 }
 
@@ -115,3 +123,5 @@ void settings_load(void)
 int settings_audio_hq(void) { return hh_cfg.audio_hq < 0 ? hh_cfg.mode == HH_ENHANCED : hh_cfg.audio_hq; }
 int settings_high_fps(void) { return hh_cfg.framerate < 0 ? hh_cfg.mode == HH_ENHANCED : hh_cfg.framerate; }
 int settings_runahead(void) { return hh_cfg.runahead < 0 ? hh_cfg.mode == HH_ENHANCED : hh_cfg.runahead; }
+int settings_text_screens(void) { return hh_cfg.text_screens < 0 ? hh_cfg.mode != HH_ENHANCED : hh_cfg.text_screens; }
+int settings_clean_fades(void) { return hh_cfg.fades < 0 ? hh_cfg.mode == HH_ENHANCED : hh_cfg.fades; }

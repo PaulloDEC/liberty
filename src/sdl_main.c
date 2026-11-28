@@ -265,6 +265,7 @@ static void present_text(void)
 static double t_start;
 static double shot_ms, next_shot_ms; static int shot_seq;
 /* HH_SHOTMS=n: a screenshot every n ms of wall time (text or graphics mode) */
+static int screen_off;                   /* see screen_hook */
 static void shot_now(void)
 {
     char nm[64]; snprintf(nm, sizeof nm, "shotms_%04d.ppm", shot_seq++);
@@ -278,11 +279,18 @@ static void shot_now(void)
         for (int i = 0; i < 320 * 200; i++) {
             const uint8_t *c = g_dac + MEM[0xa0000 + i] * 3;
             uint8_t o[3] = { (uint8_t)(c[0] << 2 | c[0] >> 4), (uint8_t)(c[1] << 2 | c[1] >> 4), (uint8_t)(c[2] << 2 | c[2] >> 4) };
+            if (screen_off) o[0] = o[1] = o[2] = 0;
             fwrite(o, 1, 3, f);
         }
     }
     fclose(f);
 }
+
+/* INT 10h AX=1201h/1200h BL=36h (g_screen): video refresh off / on.  A real VGA shows black
+ * meanwhile; the logo screens load each picture and fade it out while it is off, then turn it
+ * on and fade in.  DOSBox ignores the call, so there (and with fades = original) the picture
+ * flashes up, dips and fades in again.  fades = clean honours it. */
+static void screen_hook(int on) { screen_off = !on && settings_clean_fades(); }
 
 static void present(void)
 {
@@ -296,6 +304,7 @@ static void present(void)
     for (int i = 0; i < 256; i++) {
         uint8_t r = dac[i * 3], g = dac[i * 3 + 1], b = dac[i * 3 + 2];
         pal[i] = 0xff000000u | (uint32_t)((r << 2 | r >> 4) << 16) | (uint32_t)((g << 2 | g >> 4) << 8) | (uint32_t)(b << 2 | b >> 4);
+        if (screen_off) pal[i] = 0xff000000u;
     }
     uint16_t st = (uint16_t)(g_crtc_start * 4);  /* CRTC display start (chain-4: in 4-byte units) */
     if (ahead) for (int i = 0; i < 320 * 200; i++) px[i] = pal[ra_vram[i]];
@@ -385,8 +394,14 @@ static void script_keys_ex(int timed)
         p++;
         int down = *p == '+'; p++;
         int sc = (int)strtol(p, (char **)&p, 16);
-        if (timed && at && f > last_ms_done && f <= ms) key_event(sc, down);
-        if (!timed && !at && f == frames) key_event(sc, down);
+        if ((timed && at && f > last_ms_done && f <= ms) || (!timed && !at && f == frames)) {
+            key_event(sc, down);
+            if (down) {                         /* and the BIOS character, for prompts */
+                static const char row[] = "\0\x1b" "1234567890-=\b\tqwertyuiop[]\r\0asdfghjkl;'`\0\\zxcvbnm,./";
+                int c = (sc & 0x7f) < (int)sizeof row - 1 && !(sc & 0x100) ? row[sc & 0x7f] : 0;
+                bios_push(c, sc & 0x7f);
+            }
+        }
         if (*p == ',') p++;
     }
     if (timed) last_ms_done = ms;
@@ -413,6 +428,11 @@ static void idle(void)
 }
 
 /* called at the 27 Hz frame sync of the original's render routine */
+/* the DOS environment's BLASTER variable, as DOSBox sets it, for the set-up screen: the
+ * emulated card is at 220h, IRQ 7 (without it HARRY0 shows its "set BLASTER" note on S) */
+extern const char *(*h0_blaster_hook)(void);
+static const char *blaster_env(void) { return "A220 I7 D1 T3"; }
+
 static void frame_sync(void)
 {
     /* the in-between pictures are timed from when the tick that ended the wait was due, not from
@@ -477,6 +497,7 @@ static void no_tick(void) {}
 /* CARNAGE's end screen: shown until a key (or the window is closed) */
 static void text_screen(const uint8_t *cells)
 {
+    if (!settings_text_screens()) return;           /* Enhanced: straight back to the desktop */
     mod_timer_tick = no_tick;
     g_text_mode();
     memcpy(MEM + 0xb8000, cells, 4000);
@@ -530,6 +551,10 @@ int main(int argc, char **argv)
     sb_set_hq(settings_audio_hq());
     ip_enabled = settings_high_fps(); ip_init();
     ra_enabled = settings_runahead(); ra_init();
+    m_fix_prompts = hh_cfg.mode == HH_ENHANCED;
+    g_screen_hook = screen_hook;
+    { extern int fe_clean_fades; fe_clean_fades = settings_clean_fades(); }
+    { extern int h1_skip_title; h1_skip_title = !settings_text_screens(); }
     if (getenv("HH_FRAMES")) max_frames = atol(getenv("HH_FRAMES"));
     if (getenv("HH_SHOT")) shot_every = atol(getenv("HH_SHOT"));
     if (getenv("HH_WAV")) wav_out = fopen(getenv("HH_WAV"), "wb");
@@ -572,6 +597,7 @@ int main(int argc, char **argv)
     tp_runerror_hook = runerror; g_vsync_hook = vsync;
     g_fatal_hook = fatal; vf_fatal_hook = fatal; m_kb_bios_hook = kb_bios;
     e_joy_read_hook = no_joystick; e_speaker_hook = sb_speaker;
+    h0_blaster_hook = blaster_env;
     m_frame_sync_hook = frame_sync; m_cfg_loaded_hook = cfg_loaded;
 
     carnage_exec = mod_exec; carnage_halt = carnage_halt_cb; carnage_text_screen = text_screen;

@@ -41,7 +41,8 @@ mixed at full quality.  `fullscreen`, `scale` (auto = the largest whole multiple
 `aspect` (4:3 / square) set the window; `filter` (sharp / nearest / smooth), `integer` (whole
 multiples only) and `vsync` the picture.  `framerate = high` draws in-between pictures at the
 display's rate (the game still steps 27 times a second); `runahead = 1` shows each step one
-frame early.  framerate, runahead and audio default to `auto` = follow `mode`.  An older file
+frame early.  `text_screens` (show / skip) and `fades` (original / clean) too.  framerate, runahead,
+text_screens, fades and audio default to `auto` = follow `mode`.  An older file
 gets the new settings added on start.
 
 Test switches: HH_OUTSHOT=n (window image at frame n), HH_IPCHECK=1 (each in-between redraw
