@@ -17,6 +17,8 @@ int decaf_active(void);             /* on, and not in a demo */
 void decaf_before(void);
 void decaf_after(void);
 int decaf_walk_now(void);
+int decaf_fall_now(void);
+void decaf_jet_pre(void);
 void decaf_walk(int8_t dir, uint16_t animvar, uint8_t mirror, uint8_t held);
 void decaf_fall(void);
 void decaf_save(void *buf);

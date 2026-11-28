@@ -73,7 +73,7 @@ static const char *DEFAULT_TEXT =
     "decaf_min_step = 4\n"
     "decaf_gravity = 10\n"
     "decaf_fall_max = 10\n"
-    "decaf_launch_lift = 6\n"
+    "decaf_launch_lift = 1\n"
     "decaf_tap_latch = 1\n"
     "#   frames standing still after the first step of a walk, so a short tap is one step\n"
     "decaf_step_pause = 1\n";

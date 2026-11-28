@@ -18,7 +18,9 @@
  *     walking / falling / standing sets its drift from the momentum and a starting lift (4); out
  *     of it into falling, and walking off a ledge, give the fall the same momentum (5);
  *   - falling (state 7) is decaf_fall: vertical speed in 1/16 px with gravity and a lower top
- *     speed, starting upwards when the jetpack was climbing (5).
+ *     speed, starting upwards when the jetpack was climbing, and starting in the frame the
+ *     jetpack is let go (5);
+ *   - the jetpack's wall test no longer kills the drift on a slope's surface (decaf_jet_pre).
  * Never during a demo (playing or recording), so the attract demos stay as recorded.  The
  * state below lives outside the game's memory: run-ahead saves and restores it (decaf_save).
  * Tunables: harryport.ini decaf_* (see settings.c). */
@@ -30,7 +32,7 @@
 #include "sys.h"
 #include "decaf.h"
 
-decaf_tune decaf_cfg = { 6, 4, 10, 10, 6, 1, 1 };
+decaf_tune decaf_cfg = { 6, 4, 10, 10, 1, 1, 1 };
 int decaf_on;
 
 static struct {
@@ -169,6 +171,40 @@ void decaf_after(void)
         st.run_frames = 0;
     } else if ((to == 0x0a || to == 0x0b) && from == 0) {
         st.run_frames = 0;
+    }
+}
+
+/* the jetpack let go in mid-air: the DOS game spends that frame in state 0 without moving (the
+ * jet code zeroes lift and drift first) and starts falling the next; Decaf falls at once, so
+ * the arc has no stop in it */
+int decaf_fall_now(void)
+{
+    return st.prev_state == 0x0f && player_state == 0 && st.jet_fall &&
+           !e_solid_at((uint16_t)(player_x + 0x10), (uint16_t)(player_y + 0x25));
+}
+
+/* before the jetpack's own step: its sideways wall test covers the body down to the feet, so
+ * flying (or taking off) up a slope stops the drift dead (and it builds up again from 0).  When
+ * only the lowest rows are blocked -- the slope's surface -- lift Harry over it instead, as
+ * walking up a slope does. */
+void decaf_jet_pre(void)
+{
+    int dx = jet_drift / 3;
+    if (!dx) return;
+    int dir = dx < 0 ? -1 : 1, n = dx < 0 ? -dx : dx;
+    int side = dx < 0 ? -1 : 0x1f;
+    /* the columns the body's leading edge will cross this frame */
+    int low = 0, high = 0;
+    for (int c = 0; c < n; c++)
+        for (int i = 0; i <= 0x20; i++)
+            if (SOLID(side + dir * c, i)) { if (i >= 0x18) low = 1; else high = 1; }
+    if (!low || high) return;
+    for (int k = 1; k <= 8; k++) {
+        if (SOLID(0x10, -k)) return;
+        int clear = 1;
+        for (int c = 0; c < n && clear; c++)
+            for (int i = 0; i <= 0x20; i++) if (SOLID(side + dir * c, i - k)) { clear = 0; break; }
+        if (clear) { player_y -= k; return; }
     }
 }
 

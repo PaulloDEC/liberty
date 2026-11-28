@@ -609,7 +609,7 @@ void m_player_tick(void)
     case 0x0a: if (dc) decaf_walk(-1, 0x146, 1, in_left); else m_state_walk_left(); break;
     case 0x0b: if (dc) decaf_walk(1, 0x144, 0, in_right); else m_state_walk_right(); break;
     case 0x07: if (dc) decaf_fall(); else m_state_fall(); break;
-    case 0x0f: m_state_jet(); break;
+    case 0x0f: if (dc) decaf_jet_pre(); m_state_jet(); break;
     case 0x0c: m_state_duck(); break;
     case 0x12: m_state_die_blast(); break;
     case 0x13: m_state_die_drop(); break;
@@ -624,6 +624,12 @@ void m_player_tick(void)
         if (decaf_walk_now()) {            /* the first step of a walk, in the frame it starts */
             decaf_before();
             if (player_state == 0x0b) decaf_walk(1, 0x144, 0, in_right); else decaf_walk(-1, 0x146, 1, in_left);
+            decaf_after();
+        }
+        else if (decaf_fall_now()) {       /* the fall after the jetpack, in the frame it is let go */
+            player_state = 7;
+            decaf_before();
+            decaf_fall();
             decaf_after();
         }
     }
