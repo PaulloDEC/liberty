@@ -11,4 +11,5 @@ void snd_mute(int ch, int on);                                     /* s133d_04a9
 void snd_stop(void);                                               /* s133d_09e5 */
 void snd_free(void);                                               /* s133d_0aab */
 int snd_looped(void);                                              /* DS:F60E */
+extern int snd_hold;
 #endif

@@ -19,7 +19,8 @@ void m_save_cfg(void); void m_exit(uint8_t code); void m_camera(void); void m_st
 void m_state_die_blast(void); void m_state_die_drop(void); void m_state_die_fall(void); void m_player_tick(void); void m_level_intro(void); void m_frame(void);
 void m_hud_captives(void); void m_hud_zone(void); void m_hud_score(void); void m_hud_credits(void); void m_hud(uint8_t force); void m_hud_message(void); void m_radar(void);
 void m_keys(void);
-void m_wipe(void); void m_level_done(void); void m_frame_render(void);
+void m_wipe(void); void m_level_done(void); void m_frame_render(void); void m_draw_scene(void); void m_spec_frame(void);
+extern void (*m_interp_hook)(int phase);
 void m_load_map(void); void m_level_intro(void);
 void m_demo_play(void); void m_demo_record(void); void m_demo_setup(void); void m_pause(void); void m_quit_prompt(void);
 void m_outline(uint32_t buf, uint16_t x1, uint16_t y1, uint16_t x2, uint16_t y2, uint16_t stride, uint8_t c); void m_save_menu(void); void m_help(void);

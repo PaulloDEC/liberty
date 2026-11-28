@@ -8,8 +8,11 @@
  *                                     same music and effects mixed at the output rate (default:
  *                                     follows mode)
  *   fullscreen  0 | 1
- *   scale       window size multiple (1-8)
+ *   scale       auto | window size multiple (1-12)
  *   aspect      4:3 | square          the DOS 320x200 picture on a 4:3 screen, or square pixels
+ *   filter      sharp | nearest | smooth   sharp = whole-pixel enlargement, then a smooth fit
+ *   integer     0 | 1                 whole multiples of the picture only (black borders)
+ *   vsync       0 | 1
  */
 #include <stdio.h>
 #include <stdlib.h>
@@ -18,7 +21,7 @@
 #include "settings.h"
 #include "files.h"
 
-hh_settings hh_cfg = { HH_ORIGINAL, -1, 0, 3, 1 };
+hh_settings hh_cfg = { HH_ORIGINAL, -1, 0, 0, 1, HH_SHARP, 0, 1, -1, -1 };
 
 static const char *FILE_NAME = "harryport.ini";
 static const char *DEFAULT_TEXT =
@@ -29,10 +32,21 @@ static const char *DEFAULT_TEXT =
     "# audio: original = the Sound Blaster's own 8-bit mixing; enhanced = mixed at full quality;\n"
     "#        auto = follow mode\n"
     "audio = auto\n"
-    "# window: fullscreen 0/1, scale = window size multiple, aspect = 4:3 or square\n"
+    "# window: fullscreen 0/1, scale = auto or a window size multiple, aspect = 4:3 or square\n"
     "fullscreen = 0\n"
-    "scale = 3\n"
-    "aspect = 4:3\n";
+    "scale = auto\n"
+    "aspect = 4:3\n"
+    "# picture: filter = sharp (crisp pixels, smooth fit), nearest or smooth;\n"
+    "#          integer = 1 keeps whole multiples only; vsync 0/1\n"
+    "filter = sharp\n"
+    "integer = 0\n"
+    "vsync = 1\n"
+    "# motion: framerate = high (smooth in-between pictures at the display's rate; the game itself\n"
+    "#         still runs at its 27 steps a second) or original; auto = follow mode\n"
+    "framerate = auto\n"
+    "# runahead = 1 shows each step one frame early, taking back the delay the in-between\n"
+    "#            pictures add (more CPU); 0 = off; auto = follow mode\n"
+    "runahead = auto\n";
 
 static char *trim(char *s)
 {
@@ -47,7 +61,12 @@ static void apply(const char *k, const char *v)
     if (!strcmp(k, "mode")) hh_cfg.mode = !strcmp(v, "enhanced") ? HH_ENHANCED : HH_ORIGINAL;
     else if (!strcmp(k, "audio")) hh_cfg.audio_hq = !strcmp(v, "enhanced") ? 1 : !strcmp(v, "original") ? 0 : -1;
     else if (!strcmp(k, "fullscreen")) hh_cfg.fullscreen = atoi(v) != 0;
-    else if (!strcmp(k, "scale")) { int n = atoi(v); if (n >= 1 && n <= 8) hh_cfg.scale = n; }
+    else if (!strcmp(k, "scale")) { int n = atoi(v); hh_cfg.scale = n >= 1 && n <= 12 ? n : 0; }
+    else if (!strcmp(k, "filter")) hh_cfg.filter = !strcmp(v, "nearest") ? HH_NEAREST : !strcmp(v, "smooth") ? HH_SMOOTH : HH_SHARP;
+    else if (!strcmp(k, "integer")) hh_cfg.integer = atoi(v) != 0;
+    else if (!strcmp(k, "vsync")) hh_cfg.vsync = atoi(v) != 0;
+    else if (!strcmp(k, "framerate")) hh_cfg.framerate = !strcmp(v, "high") ? 1 : !strcmp(v, "original") ? 0 : -1;
+    else if (!strcmp(k, "runahead")) hh_cfg.runahead = !strcmp(v, "auto") ? -1 : atoi(v) != 0;
     else if (!strcmp(k, "aspect")) hh_cfg.aspect = strcmp(v, "square") != 0;
 }
 
@@ -60,7 +79,7 @@ void settings_load(void)
         if (f) { fputs(DEFAULT_TEXT, f); fclose(f); }
         return;
     }
-    char line[512];
+    char line[512], seen[2048] = " ";
     while (fgets(line, sizeof line, f)) {
         char *h = strchr(line, '#'); if (h) *h = 0;
         char *eq = strchr(line, '='); if (!eq) continue;
@@ -69,8 +88,30 @@ void settings_load(void)
         for (char *p = k; *p; p++) *p = (char)tolower((unsigned char)*p);
         for (char *p = v; *p; p++) *p = (char)tolower((unsigned char)*p);
         apply(k, v);
+        if (strlen(seen) + strlen(k) + 2 < sizeof seen) { strcat(seen, k); strcat(seen, " "); }
     }
     fclose(f);
+    /* a file from an older version: add the settings it lacks (with their comments) */
+    FILE *a = NULL;
+    const char *p = DEFAULT_TEXT, *cstart = p;
+    while (*p) {
+        const char *e = strchr(p, '\n'); if (!e) e = p + strlen(p);
+        if (*p != '#') {
+            char k[64]; size_t n = 0;
+            while (p + n < e && p[n] != ' ' && p[n] != '=' && n < 63) { k[n] = p[n]; n++; }
+            k[n] = 0;
+            char pat[70]; snprintf(pat, sizeof pat, " %s ", k);
+            if (n && !strstr(seen, pat)) {
+                if (!a) a = fopen(path, "a");
+                if (a) fwrite(cstart, 1, (size_t)(e - cstart) + (*e ? 1 : 0), a);
+            }
+            cstart = *e ? e + 1 : e;
+        }
+        p = *e ? e + 1 : e;
+    }
+    if (a) fclose(a);
 }
 
 int settings_audio_hq(void) { return hh_cfg.audio_hq < 0 ? hh_cfg.mode == HH_ENHANCED : hh_cfg.audio_hq; }
+int settings_high_fps(void) { return hh_cfg.framerate < 0 ? hh_cfg.mode == HH_ENHANCED : hh_cfg.framerate; }
+int settings_runahead(void) { return hh_cfg.runahead < 0 ? hh_cfg.mode == HH_ENHANCED : hh_cfg.runahead; }

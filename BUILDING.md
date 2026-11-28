@@ -37,7 +37,16 @@ The runner plays the whole game as CARNAGE.EXE did (start-up, logos, intro, menu
 own settings; HARRY.CFG keeps the game's DOS setup.  `mode = original` plays the DOS game
 exactly; `mode = enhanced` switches on the port's improvements.  `audio` (original / enhanced
 / auto): the Sound Blaster's own 8-bit mixing at 16 or 8 kHz, or the same music and effects
-mixed at full quality.  `fullscreen`, `scale`, `aspect` (4:3 / square) set the window.
+mixed at full quality.  `fullscreen`, `scale` (auto = the largest whole multiple that fits),
+`aspect` (4:3 / square) set the window; `filter` (sharp / nearest / smooth), `integer` (whole
+multiples only) and `vsync` the picture.  `framerate = high` draws in-between pictures at the
+display's rate (the game still steps 27 times a second); `runahead = 1` shows each step one
+frame early.  framerate, runahead and audio default to `auto` = follow `mode`.  An older file
+gets the new settings added on start.
+
+Test switches: HH_OUTSHOT=n (window image at frame n), HH_IPCHECK=1 (each in-between redraw
+at alpha 1 must equal the real frame and leave memory untouched), HH_RACHECK=1 (each
+predicted frame must equal the real one when no key changed), HH_IPTRACE=1.
 
 ## Automatic builds on GitHub (Actions)
 `.github/workflows/build.yml` builds Windows and Linux versions on GitHub's machines whenever

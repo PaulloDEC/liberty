@@ -995,16 +995,14 @@ void m_level_done(void)
  * health bar (zone 5), present, optional debug coordinates and radar, wait for the second timer
  * tick (27 Hz), HUD updates. */
 void (*m_frame_sync_hook)(void);   /* instrumentation: just before the tick counter reset */
-void m_frame_render(void)
+/* Enhanced frame interpolation (interp.c): 0 = about to draw, 1 = drawn and presented, waiting
+ * for the tick; 2 = wait over */
+void (*m_interp_hook)(int phase);
+
+/* the scene part of s0000_3e7a: map layers, actors, player, shots, front layer and actors, boss
+ * health bar (zone 5) into screen_buf0 */
+void m_draw_scene(void)
 {
-    W(0x054a)++;
-    if (B(0xf74b) == 0) {
-        if (W(0x054a) % 2 == 0) { g_vga_bank(0); g_vga_page(1); }
-        else { g_vga_bank(1); g_vga_page(0); }
-    }
-    if (W(0x054a) % 0x1e == 0 && L(0x9890) > 0) L(0x9890)--;
-    if (lvl_done) m_level_done();
-    m_keys();
     g_draw_layer(0xf2ea, 0);
     e_draw_actors();
     m_draw_player();
@@ -1031,6 +1029,20 @@ void m_frame_render(void)
             if (W(0x18f0) == 0x6e) break;
         }
     }
+}
+
+void m_frame_render(void)
+{
+    W(0x054a)++;
+    if (B(0xf74b) == 0) {
+        if (W(0x054a) % 2 == 0) { g_vga_bank(0); g_vga_page(1); }
+        else { g_vga_bank(1); g_vga_page(0); }
+    }
+    if (W(0x054a) % 0x1e == 0 && L(0x9890) > 0) L(0x9890)--;
+    if (lvl_done) m_level_done();
+    m_keys();
+    if (m_interp_hook) m_interp_hook(0);
+    m_draw_scene();
     g_present();
     if (B(5)) {
         char buf[32]; int n = snprintf(buf, sizeof buf, "%ld,%ld", (long)(cam_x / 16), (long)(cam_y / 16));
@@ -1039,7 +1051,9 @@ void m_frame_render(void)
     }
     if (B(0xf74c) && W(0x9896) > 0 && PL_W(R_13) % 10 == 0 && bgdelay == 0 && B(0x552) == 0 && msg_len == 0)
         m_radar();
+    if (m_interp_hook) m_interp_hook(1);
     while (W(0x0ec4) < 2) tp_idle();
+    if (m_interp_hook) m_interp_hook(2);
     if (m_frame_sync_hook) m_frame_sync_hook();
     W(0x0ec4) = 0;
     if (W(0x054a) % 5 == 0) m_hud(0);
@@ -1563,6 +1577,30 @@ void m_session(void)
         if (keysnap(1)) m_quit_prompt();
         if (demo_play && keys_held > 0) m_quit_prompt();
     } while (!B(0x1c23));
+}
+
+/* Enhanced run-ahead (runahead.c): called from inside the tick wait of m_frame_render (frame n
+ * drawn), it does what the game does next -- the rest of that wait (its timer ticks), the end of
+ * m_frame_render, the bottom and top of the m_session loop and the next m_frame_render -- until
+ * frame n+1 has been drawn, where runahead.c's hook takes over.  Returning means the next step
+ * would stop for something (pause, quit prompt, end of the session): no prediction then.
+ * Must stay in step with m_frame_render and m_session (HH_RACHECK checks it every frame). */
+void m_spec_frame(void)
+{
+    while (W(0x0ec4) < 2) e_timer_tick();
+    W(0x0ec4) = 0;
+    if (W(0x054a) % 5 == 0) m_hud(0);
+    e_msg_line_tick();
+    if (B(0x552) > 0 || msg_len != 0) m_hud_message();
+    m_pause();
+    if (bgdelay > 0) bgdelay--;
+    if (keysnap(1)) return;
+    if (demo_play && keys_held > 0) return;
+    if (B(0x1c23)) return;
+    if (demo_play) m_demo_play();
+    m_player_tick(); e_update_actors();
+    if (B(0xf74b)) { m_player_tick(); e_update_actors(); }
+    m_frame_render();
 }
 
 /* s10f8_2340: graphics unit start: the two 64K buffers and the 20000-byte icon buffer on the

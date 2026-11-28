@@ -1,0 +1,11 @@
+#ifndef RUNAHEAD_H
+#define RUNAHEAD_H
+#include <stdint.h>
+/* Enhanced run-ahead (runahead.c) */
+#define RA_SUBS 16
+extern int ra_enabled, ra_valid, ra_nsub;
+extern uint8_t ra_vram[320 * 200], ra_dac[768], ra_sub[RA_SUBS + 1][288 * 144];
+void ra_init(void);                 /* after ip_init */
+void ra_service(void);              /* from the platform's wait loop */
+void ra_input_changed(void);        /* a key or button went down or up */
+#endif

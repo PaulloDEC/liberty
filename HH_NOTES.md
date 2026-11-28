@@ -326,7 +326,36 @@ timing depends on CPU speed vs retrace length (port: one step per frame).
   finished; HARRY11 now waits once for that key to be let go (the original relied on its disk
   load time).  Same class as the refusal-screen tick wait.  The automated key scripts
   (HH_KEYS "@ms") now also run during frame waits.  The port is called "Liberty".
-- Next: Phase 2 (display: DPI, high framerate with interpolation, run-ahead).
+- Phase 2a (2026-11-28): output stage in sdl_main.c output(): per-monitor DPI awareness
+  (Windows hint permonitorv2), scale = auto picks the largest whole multiple within 85% of the
+  desktop's usable area, picture fitted to the window's real pixels (4:3 or square), filters
+  sharp (nearest to the next whole multiple in a render target, then bilinear fit) / nearest /
+  smooth, integer = 1 for whole multiples, vsync setting; an older harryport.ini gets the new
+  keys appended (with their comments).  HH_OUTSHOT=n writes the window image at frame n.
+- Phase 2b (2026-11-28) interp.c: m_frame_render's scene part is now m_draw_scene() and
+  m_interp_hook(phase) is called before it (0), before the tick wait (1) and after it (2).  At
+  1 a keyframe (camera, type/x/y of SHOT(0..19h) and ACT(1..6Eh)) is captured; while waiting
+  the platform redraws the scene with camera and records lerped from the previous keyframe
+  (records lerp only if the same type and moved < 48 px; camera < 64), layer scroll derived as
+  m_camera does (BG keeps its & FFFEh), every +13h counter taken back by one (the scene pass
+  adds 1), sprites whose frame isn't loaded skipped (g_noload) so the heap is untouched;
+  DS and screen_buf0's segment (+1 byte) saved and restored around it, and g_dac.  Do NOT
+  restore a whole-MEM snapshot taken at phase 1: the timer ISR runs during the wait (it
+  advanced 0EC4h and was lost -> endless wait).  HH_IPCHECK: alpha 1 == real frame and MEM
+  unchanged, 0 differences over the demo.
+- Phase 2c (2026-11-28) runahead.c: from the wait, m_spec_frame() (game.c) runs the rest of the
+  wait (e_timer_tick until 0EC4h >= 2), the tail of m_frame_render, the m_session loop bottom
+  and top and the next m_frame_render up to its phase-1 hook, which longjmps back with the
+  predicted frame (VRAM view, DAC, keyframe, and RA_SUBS+1 in-between play areas from frame n
+  to n+1); then whole MEM, g_dac, g_crtc_start and the engine's C globals (e_1cc3_prev_dx/dy,
+  e_4965_cx) are restored.  All platform hooks are swapped for "stop" stand-ins (idle, delay,
+  readkey, halt, kb_bios, ...), speaker hook off, snd_hold makes the snd_* glue do nothing.
+  Re-predicted when a key changes (key_event -> ra_input_changed).  Off while recording a demo.
+  HH_RACHECK: predicted == real frame n+1 for every frame of the demo and of a scripted play
+  run (with re-predictions).  Demo outcome unchanged (playfield shots identical; HUD score
+  digits differ between any two runs, pre-existing timing dependence).  m_spec_frame must be
+  kept in step with m_frame_render/m_session.
+- Next: Phase 3 (16:9 widescreen, HUD off).
 
 ## 12. Enhanced-port target (from Paul's "Lattice" feature list, 2026-11-27)
 Parity list for the Enhanced mode once the decompilation is complete; every feature switchable

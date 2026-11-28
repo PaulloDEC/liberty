@@ -23,6 +23,8 @@
 #include "sbmix.h"
 #include "settings.h"
 #include "snd.h"
+#include "interp.h"
+#include "runahead.h"
 #include "h5boot.h"
 #include "vf.h"
 #include "carnage.h"
@@ -59,10 +61,10 @@ static SDL_Window *win; static SDL_Renderer *ren; static SDL_Texture *tex;
 static SDL_AudioDeviceID adev;
 static SDL_GameController *pad;
 static jmp_buf halt_jb; static int halt_code;
-static double t_next_tick, t_last_present;
+static double t_next_tick, t_last_present, t_sync;
 #define TICK (mod_pit_divisor / 1193182.0)              /* HARRY5: 5555h, 54.6 Hz; front end 54 Hz */
 static int bios_mode; static uint16_t bios_q[32]; static int bios_n;
-static long frames, max_frames, shot_every;
+static long max_frames, shot_every;
 static const char *keyscript;
 static int aspect = 1;
 
@@ -95,6 +97,7 @@ static int set1(SDL_Scancode s)
 static void key_event(int sc, int down)
 {
     if (!sc) return;
+    ra_input_changed();
     if (sc & 0x100) kb_isr(0xe0);
     kb_isr((uint8_t)((sc & 0x7f) | (down ? 0 : 0x80)));
 }
@@ -136,6 +139,92 @@ static void pad_axis(int a, int v)
     axis_state[a] = st;
 }
 
+/* ---- output stage (Phase 2a) ----
+ * The picture is fitted into the window's real pixel size (HiDPI aware): 4:3 (the CRT shape the
+ * game was drawn for) or square pixels, optionally whole multiples only, then drawn with
+ *   nearest: plain pixel repeat (uneven pixel widths at non-integer sizes),
+ *   smooth:  bilinear (soft),
+ *   sharp:   nearest upscale to the next whole multiple in a render target, then a bilinear fit
+ *            to the window, so pixels stay crisp and only their edges are blended. */
+static SDL_Texture *sharp_tex; static int sharp_w, sharp_h;
+static int can_target = 1;
+static void out_rect(int sw, int sh, SDL_Rect *d)
+{
+    int ow = 0, oh = 0;
+    SDL_GetRendererOutputSize(ren, &ow, &oh);
+    if (ow < 1 || oh < 1) { ow = sw; oh = sh; }
+    double ar = aspect ? 4.0 / 3.0 : (double)sw / sh;
+    int w, h;
+    if (hh_cfg.integer) {
+        /* whole multiples of the base frame (320x200 square, or 320x240 for 4:3) */
+        int bw = sw, bh = aspect ? sw * 3 / 4 : sh;
+        int k = ow / bw < oh / bh ? ow / bw : oh / bh;
+        if (k < 1) k = 1;
+        w = bw * k; h = bh * k;
+        if (w > ow || h > oh) { w = ow; h = (int)(ow / ar); if (h > oh) { h = oh; w = (int)(oh * ar); } }
+    } else {
+        w = ow; h = (int)(ow / ar + 0.5);
+        if (h > oh) { h = oh; w = (int)(oh * ar + 0.5); }
+    }
+    d->w = w; d->h = h; d->x = (ow - w) / 2; d->y = (oh - h) / 2;
+}
+
+static long frames;
+static void out_shot(void)              /* HH_OUTSHOT=n: the final window image at frame n (tests) */
+{
+    static long at = -2;
+    if (at == -2) { const char *e = getenv("HH_OUTSHOT"); at = e ? atol(e) : -1; }
+    if (at < 0 || frames != at) return;
+    at = -1;
+    int ow, oh; SDL_GetRendererOutputSize(ren, &ow, &oh);
+    uint32_t *b = malloc((size_t)ow * oh * 4); if (!b) return;
+    if (SDL_RenderReadPixels(ren, NULL, SDL_PIXELFORMAT_ARGB8888, b, ow * 4) == 0) {
+        FILE *f = fopen("outshot.ppm", "wb");
+        if (f) { fprintf(f, "P6 %d %d 255\n", ow, oh);
+                 for (int i = 0; i < ow * oh; i++) { uint8_t o[3] = { (uint8_t)(b[i] >> 16), (uint8_t)(b[i] >> 8), (uint8_t)b[i] }; fwrite(o, 1, 3, f); }
+                 fclose(f); }
+    }
+    free(b);
+}
+static void output(SDL_Texture *src, int sw, int sh)
+{
+    SDL_Rect d;
+    SDL_RenderSetLogicalSize(ren, 0, 0);
+    SDL_RenderSetViewport(ren, NULL);
+    out_rect(sw, sh, &d);
+    SDL_SetRenderDrawColor(ren, 0, 0, 0, 255);
+    SDL_RenderClear(ren);
+    int f = hh_cfg.filter;
+    if (f == HH_SHARP && (d.w % sw == 0 && d.h % sh == 0)) f = HH_NEAREST;   /* exact multiple: identical */
+    if (f == HH_SHARP && can_target) {
+        int ix = (d.w + sw - 1) / sw, iy = (d.h + sh - 1) / sh;
+        if (ix < 1) ix = 1;
+        if (iy < 1) iy = 1;
+        int tw = sw * ix, th = sh * iy;
+        if (!sharp_tex || tw != sharp_w || th != sharp_h) {
+            if (sharp_tex) SDL_DestroyTexture(sharp_tex);
+            sharp_tex = SDL_CreateTexture(ren, SDL_PIXELFORMAT_ARGB8888, SDL_TEXTUREACCESS_TARGET, tw, th);
+            sharp_w = tw; sharp_h = th;
+            if (!sharp_tex) can_target = 0;
+            else SDL_SetTextureScaleMode(sharp_tex, SDL_ScaleModeLinear);
+        }
+        if (sharp_tex && SDL_SetRenderTarget(ren, sharp_tex) == 0) {
+            SDL_SetTextureScaleMode(src, SDL_ScaleModeNearest);
+            SDL_RenderCopy(ren, src, NULL, NULL);
+            SDL_SetRenderTarget(ren, NULL);
+            SDL_RenderCopy(ren, sharp_tex, NULL, &d);
+            out_shot();
+            SDL_RenderPresent(ren);
+            return;
+        }
+        can_target = 0;
+    }
+    SDL_SetTextureScaleMode(src, f == HH_SMOOTH || f == HH_SHARP ? SDL_ScaleModeLinear : SDL_ScaleModeNearest);
+    SDL_RenderCopy(ren, src, NULL, &d);
+    out_shot();
+    SDL_RenderPresent(ren);
+}
+
 /* text mode: 80x25 cells of 8x16 (the 8x8 code page 437 glyphs doubled vertically), CGA colours,
  * blinking cursor from the BIOS data area */
 extern const uint8_t font_cp437[256][8];
@@ -162,10 +251,7 @@ static void present_text(void)
     if (!ren) return;
     if (!tex_text) tex_text = SDL_CreateTexture(ren, SDL_PIXELFORMAT_ARGB8888, SDL_TEXTUREACCESS_STREAMING, 640, 400);
     SDL_UpdateTexture(tex_text, NULL, px, 640 * 4);
-    SDL_SetRenderDrawColor(ren, 0, 0, 0, 255);
-    SDL_RenderClear(ren);
-    SDL_RenderCopy(ren, tex_text, NULL, NULL);
-    SDL_RenderPresent(ren);
+    output(tex_text, 640, 400);
 }
 
 static double t_start;
@@ -195,20 +281,28 @@ static void present(void)
     if (shot_ms > 0 && (now() - t_start) * 1000 >= next_shot_ms) { next_shot_ms += shot_ms; shot_now(); }
     if (g_video_mode == 3) { present_text(); t_last_present = now(); return; }
     static uint32_t px[320 * 200];
-    const uint8_t *v = MEM + 0xa0000;
+    const uint8_t *v = MEM + 0xa0000, *dac = g_dac;
+    int ahead = ra_enabled && ra_valid;          /* Enhanced: show the predicted next frame */
+    if (ahead) dac = ra_dac;
     uint32_t pal[256];
     for (int i = 0; i < 256; i++) {
-        uint8_t r = g_dac[i * 3], g = g_dac[i * 3 + 1], b = g_dac[i * 3 + 2];
+        uint8_t r = dac[i * 3], g = dac[i * 3 + 1], b = dac[i * 3 + 2];
         pal[i] = 0xff000000u | (uint32_t)((r << 2 | r >> 4) << 16) | (uint32_t)((g << 2 | g >> 4) << 8) | (uint32_t)(b << 2 | b >> 4);
     }
     uint16_t st = (uint16_t)(g_crtc_start * 4);  /* CRTC display start (chain-4: in 4-byte units) */
-    for (int i = 0; i < 320 * 200; i++) px[i] = pal[v[(uint16_t)(st + i)]];
+    if (ahead) for (int i = 0; i < 320 * 200; i++) px[i] = pal[ra_vram[i]];
+    else for (int i = 0; i < 320 * 200; i++) px[i] = pal[v[(uint16_t)(st + i)]];
+    if (ahead && ra_nsub) {
+        double a = (now() - t_sync) / (2 * TICK);
+        int k = (int)(a * ra_nsub + 0.5); if (k < 0) k = 0; if (k > ra_nsub) k = ra_nsub;
+        for (int y = 0; y < 144; y++) for (int x = 0; x < 288; x++) px[y * 320 + 16 + x] = pal[ra_sub[k][y * 288 + x]];
+    } else if (!ahead && ip_enabled && ip_ready()) {              /* Enhanced: in-between picture of the play area */
+        ip_render((now() - t_sync) / (2 * TICK));
+        for (int y = 0; y < 144; y++) for (int x = 0; x < 288; x++) px[y * 320 + 16 + x] = pal[ip_view[y * 288 + x]];
+    }
     if (ren) {
         SDL_UpdateTexture(tex, NULL, px, 320 * 4);
-        SDL_SetRenderDrawColor(ren, 0, 0, 0, 255);
-        SDL_RenderClear(ren);
-        SDL_RenderCopy(ren, tex, NULL, NULL);
-        SDL_RenderPresent(ren);
+        output(tex, 320, 200);
     }
     t_last_present = now();
 }
@@ -295,13 +389,16 @@ static void idle(void)
     script_keys_ex(1);
     pump();
     run_timers();
-    if (now() - t_last_present >= 1.0 / 70) present();
+    ra_service();
+    /* in-between pictures as often as the display takes them (vsync paces), at most 300/s */
+    if (now() - t_last_present >= ((ip_enabled && ip_ready()) || (ra_enabled && ra_valid) ? 1.0 / 300 : 1.0 / 70)) present();
     SDL_Delay(1);
 }
 
 /* called at the 27 Hz frame sync of the original's render routine */
 static void frame_sync(void)
 {
+    t_sync = now();
     present();
     frames++;
     if (shot_every && frames % shot_every == 0) shot();
@@ -408,22 +505,36 @@ int main(int argc, char **argv)
     if (scale < 1) scale = hh_cfg.scale;
     aspect = opt_aspect >= 0 ? opt_aspect : hh_cfg.aspect;
     sb_set_hq(settings_audio_hq());
+    ip_enabled = settings_high_fps(); ip_init();
+    ra_enabled = settings_runahead(); ra_init();
     if (getenv("HH_FRAMES")) max_frames = atol(getenv("HH_FRAMES"));
     if (getenv("HH_SHOT")) shot_every = atol(getenv("HH_SHOT"));
     if (getenv("HH_WAV")) wav_out = fopen(getenv("HH_WAV"), "wb");
     keyscript = getenv("HH_KEYS");
     if (getenv("HH_SHOTMS")) { shot_ms = atof(getenv("HH_SHOTMS")); next_shot_ms = shot_ms; }
 
+    SDL_SetHint("SDL_WINDOWS_DPI_AWARENESS", "permonitorv2");    /* real pixels on scaled (e.g. 250%) displays */
     if (SDL_Init(SDL_INIT_VIDEO | SDL_INIT_AUDIO | SDL_INIT_GAMECONTROLLER | SDL_INIT_TIMER) != 0) {
         fprintf(stderr, "SDL_Init: %s\n", SDL_GetError()); return 1;
     }
+    int base_h = aspect ? 240 : 200;
+    if (scale < 1) {                         /* auto: the largest whole multiple that fits comfortably */
+        SDL_Rect ub;
+        scale = 3;
+        if (SDL_GetDisplayUsableBounds(0, &ub) == 0 && ub.w > 0 && ub.h > 0) {
+            int k1 = ub.w * 85 / 100 / 320, k2 = ub.h * 85 / 100 / base_h;
+            scale = k1 < k2 ? k1 : k2;
+            if (scale < 1) scale = 1;
+        }
+    }
     win = SDL_CreateWindow("Halloween Harry", SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED, 320 * scale,
-                           (aspect ? 240 : 200) * scale, SDL_WINDOW_RESIZABLE | SDL_WINDOW_ALLOW_HIGHDPI | (fullscreen ? SDL_WINDOW_FULLSCREEN_DESKTOP : 0));
-    ren = win ? SDL_CreateRenderer(win, -1, SDL_RENDERER_ACCELERATED | SDL_RENDERER_PRESENTVSYNC) : NULL;
+                           base_h * scale, SDL_WINDOW_RESIZABLE | SDL_WINDOW_ALLOW_HIGHDPI | (fullscreen ? SDL_WINDOW_FULLSCREEN_DESKTOP : 0));
+    if (win) SDL_SetWindowMinimumSize(win, 320, base_h);
+    ren = win ? SDL_CreateRenderer(win, -1, SDL_RENDERER_ACCELERATED | SDL_RENDERER_TARGETTEXTURE | (hh_cfg.vsync ? SDL_RENDERER_PRESENTVSYNC : 0)) : NULL;
     if (!ren && win) ren = SDL_CreateRenderer(win, -1, 0);
     if (ren) {
-        SDL_SetHint(SDL_HINT_RENDER_SCALE_QUALITY, "0");
-        SDL_RenderSetLogicalSize(ren, 320, aspect ? 240 : 200);
+        SDL_RendererInfo ri;
+        if (SDL_GetRendererInfo(ren, &ri) == 0 && !(ri.flags & SDL_RENDERER_TARGETTEXTURE)) can_target = 0;
         tex = SDL_CreateTexture(ren, SDL_PIXELFORMAT_ARGB8888, SDL_TEXTUREACCESS_STREAMING, 320, 200);
     }
     SDL_ShowCursor(0);

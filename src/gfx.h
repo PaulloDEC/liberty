@@ -20,6 +20,7 @@ extern void (*g_dac_hook)(uint8_t first, uint16_t count, const uint8_t *rgb);
 void g_vga_bank(uint8_t bank); void g_vga_page(uint8_t page);
 extern uint16_t g_crtc_start; void g_set_start(uint16_t a);
 void g_pal_cycle(uint8_t lo, uint8_t hi, int8_t dir);
+extern int g_noload;
 extern uint8_t g_dac[768]; void g_dac_write(uint8_t first, uint16_t nbytes, const uint8_t *src);
 void g_load_pcx(uint32_t pname); void g_load_pcx_to(uint32_t pname, uint32_t dst); void g_pcx_palette_now(void); void g_draw_pcx_at(uint32_t pname, uint16_t x, uint16_t y);
 void g_fatal(const char *msg); extern void (*g_fatal_hook)(const char *msg);

@@ -110,8 +110,10 @@ uint32_t g_frame_data(uint16_t f)
 /* s10f8_1983: draw sprite frame at view position (x, y) into screen_buf0.
  * Vertical clipping only; horizontal overflow lands in the 120-px right margin of the buffer.
  * mirror: draw right-to-left starting at x+w.  flash: draw the silhouette in that colour. */
+int g_noload;           /* Enhanced redraws (interp.c): draw only frames already in memory */
 void g_sprite(uint16_t f, int16_t x, int16_t y, uint8_t mirror, uint8_t flash)
 {
+    if (g_noload && !FRAME_LOADED(f)) return;
     uint32_t p = g_frame_data(f);
     uint16_t ps = (uint16_t)(p >> 16), si = (uint16_t)p;
     uint16_t w = *(uint16_t *)LP(ps, si), h = *(uint16_t *)LP(ps, (uint16_t)(si + 2));
