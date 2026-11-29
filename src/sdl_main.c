@@ -370,17 +370,37 @@ static void osd(uint32_t *buf, int w)
 }
 
 static void audio_lock(int on);
+/* the window's size at 1x: 320x240 (4:3 tall pixels) or 320x200, widened to the widescreen shape
+   (fill: the desktop's) */
+static int applied_scale;
+static void win_base(int *bw, int *bh)
+{
+    *bh = aspect ? 240 : 200; *bw = 320;
+    if (ws_shape) {
+        SDL_Rect ub = { 0, 0, 0, 0 };
+        int have = SDL_GetDisplayUsableBounds(0, &ub) == 0 && ub.w > 0 && ub.h > 0;
+        double r = ws_shape > 0 ? ws_shape : have ? (double)ub.w / ub.h : 16.0 / 9;
+        *bw = (int)(*bh * r); if (*bw < 320) *bw = 320;
+    }
+}
 /* Game Options changed a setting: take it up at once */
 static void apply_settings(void)
 {
     if (!win) return;
     int fs = (SDL_GetWindowFlags(win) & SDL_WINDOW_FULLSCREEN_DESKTOP) != 0;
     if (fs != hh_cfg.fullscreen) SDL_SetWindowFullscreen(win, hh_cfg.fullscreen ? SDL_WINDOW_FULLSCREEN_DESKTOP : 0);
+
 #if SDL_VERSION_ATLEAST(2, 0, 18)
     if (ren) SDL_RenderSetVSync(ren, hh_cfg.vsync);
 #endif
     aspect = hh_cfg.aspect;
     ws_shape = settings_widescreen(); ws_hud = hh_cfg.hud;
+    if (!hh_cfg.fullscreen && (mn_scale_cur != applied_scale || fs)) {   /* a size multiple chosen */
+        int bw, bh; win_base(&bw, &bh);
+        SDL_SetWindowSize(win, bw * mn_scale_cur, bh * mn_scale_cur);
+        SDL_SetWindowPosition(win, SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED);
+    }
+    applied_scale = mn_scale_cur;
     ip_enabled = settings_high_fps(); ra_enabled = settings_runahead();
     audio_lock(1); sb_set_hq(settings_audio_hq()); audio_lock(0);
     { extern int fe_clean_fades; fe_clean_fades = settings_clean_fades(); }
@@ -732,12 +752,15 @@ int main(int argc, char **argv)
     if (SDL_Init(SDL_INIT_VIDEO | SDL_INIT_AUDIO | SDL_INIT_GAMECONTROLLER | SDL_INIT_TIMER) != 0) {
         fprintf(stderr, "SDL_Init: %s\n", SDL_GetError()); return 1;
     }
-    int base_h = aspect ? 240 : 200, base_w = 320;
+    int base_w, base_h;
     SDL_Rect ub = { 0, 0, 0, 0 };
     int have_ub = SDL_GetDisplayUsableBounds(0, &ub) == 0 && ub.w > 0 && ub.h > 0;
-    if (ws_shape) {                          /* widescreen: a window of that shape (fill: the desktop's) */
-        double r = ws_shape > 0 ? ws_shape : have_ub ? (double)ub.w / ub.h : 16.0 / 9;
-        base_w = (int)(base_h * r); if (base_w < 320) base_w = 320;
+    win_base(&base_w, &base_h);
+    mn_scale_max = 8;
+    if (have_ub) {                           /* Game Options offers the multiples that fit the desktop */
+        int k1 = ub.w * 95 / 100 / base_w, k2 = ub.h * 90 / 100 / base_h;
+        mn_scale_max = k1 < k2 ? k1 : k2;
+        if (mn_scale_max < 1) mn_scale_max = 1;
     }
     if (scale < 1) {                         /* auto: the largest whole multiple that fits comfortably */
         scale = 3;
@@ -747,6 +770,8 @@ int main(int argc, char **argv)
             if (scale < 1) scale = 1;
         }
     }
+    if (scale > mn_scale_max) mn_scale_max = scale;
+    mn_scale_cur = applied_scale = scale;
     win = SDL_CreateWindow(mn_title(), SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED, base_w * scale,
                            base_h * scale, SDL_WINDOW_RESIZABLE | SDL_WINDOW_ALLOW_HIGHDPI | (fullscreen ? SDL_WINDOW_FULLSCREEN_DESKTOP : 0));
     if (win) SDL_SetWindowMinimumSize(win, 320, base_h);

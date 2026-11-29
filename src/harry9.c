@@ -11,6 +11,7 @@
 #include "vf.h"
 #include "game.h"
 #include "fe.h"
+#include "snd.h"
 #include "menus.h"
 
 static const fe_module M = {
@@ -416,12 +417,14 @@ void harry9_main(void)
     tp_release(0xa7a0);
     fe_init_screen();
     set_bank("HARRY.-0");
-    fe_music_load("ins.mod", 1);
+    /* Enhanced: back from Game Options with the menu's song still playing: keep it */
+    int kept = mn_music_kept && snd_running();
+    mn_music_kept = 0;
+    if (!kept) fe_music_load("ins.mod", 1);
     g_load_font(pstr("font-d.fnt"));
     /* s0000_1069 */
     screen(0); load_pcx("infocom.pcx"); mn_main_menu(); fe_fade_out(); screen(1); fe_fade_in();
-    fe_snd_start();
-    fe_music_play();
+    if (!kept || !fe_music_adopt()) { if (kept) fe_music_load("ins.mod", 1); fe_snd_start(); fe_music_play(); }
     B(M.music_vol) = 0xff;
     tp_mark(0x18c0);
     SEL = 0;
@@ -451,7 +454,12 @@ void harry9_main(void)
         ATTRACT = 15;
         if (SEL == 3) continue;
         if ((SEL == 0 || SEL == 2 || SEL == 6) && choose()) {
-            fe_music_stop();
+            if (SEL == 2 && mn_enabled && W(M.snd_rate)) {
+                /* Enhanced: the song plays on through Game Options (the volume byte is this
+                   program's, so the mixer gets its own while HARRY0 runs) */
+                snd_volume_detach();
+                mn_music_kept = 1;
+            } else fe_music_stop();
             fe_fade_out();
             tp_halt(SEL);
         }

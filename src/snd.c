@@ -43,6 +43,9 @@ void snd_start(int device, uint16_t volume_var)
 }
 void snd_play(int music_off) { if (snd_hold) return; lock(); sb_clear_looped(); sb_play(music_off); unlock(); }
 void snd_mute(int ch, int on) { if (snd_hold) return; lock(); sb_mute(ch, on); unlock(); }
+void snd_volume_detach(void) { lock(); sb_set_volume_ptr(NULL); unlock(); }
+void snd_volume_attach(uint16_t volume_var) { lock(); sb_set_volume_ptr(MEM + DSEG * 16 + volume_var); unlock(); }
+int snd_running(void) { lock(); int r = sb_running(); unlock(); return r; }
 void snd_stop(void) { if (snd_hold) return; lock(); sb_stop(); unlock(); }
 void snd_free(void) { if (snd_hold) return; lock(); sb_free_song(); unlock(); }
 int snd_looped(void) { lock(); int l = sb_song_looped(); unlock(); return l; }

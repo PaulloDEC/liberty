@@ -174,12 +174,13 @@ void harry0_main(void)
     if (!SB_FOUND) { CFG(0) = 0; CFG(3) = 1; }
     fe_init_screen();
     g_load_bigfont(pstr("harry1.jft"));
-    config_screen();
-    if (mn_enabled) {                     /* Enhanced: the Game Options pages (options.c) */
+    if (mn_enabled) {                     /* Enhanced: the Game Options pages (options.c), faded */
+        g_screen(0); g_load_pcx(pstr("config2.pcx"));
         mn_options(&CFG(0), SB_FOUND, redefine);
         m_save_cfg();
         tp_halt(0);
     }
+    config_screen();
     markers();
     for (;;) {
         KEY = upcase(tp_readkey());

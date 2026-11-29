@@ -18,9 +18,12 @@
 #include "menus.h"
 #include "settings.h"
 #include "decaf.h"
+#include "gfx.h"
+#include "fe.h"
+#include "snd.h"
 
 enum { O_SOUND, O_MUSIC, O_TURBO, O_DECAF, O_BRAND, O_CONTROLS,
-       O_SCREEN, O_WIDE, O_HUD, O_PIXELS, O_FILTER, O_SCALING, O_VSYNC,
+       O_SCREEN, O_WIDE, O_HUD, O_FILTER, O_SCALING, O_VSYNC,
        O_FRAMERATE, O_RUNAHEAD, O_FADES, O_TEXT, O_AUDIO, O_COUNT };
 
 static const struct { const char *label; const char *values[6]; } opt[O_COUNT] = {
@@ -30,12 +33,11 @@ static const struct { const char *label; const char *values[6]; } opt[O_COUNT] =
     [O_DECAF]     = { "Decaf Mode",   { "Off", "On" } },
     [O_BRAND]     = { "Branding",     { "Carnage", "Halloween" } },
     [O_CONTROLS]  = { "Controls",     { "Redefine" } },
-    [O_SCREEN]    = { "Screen",       { "Window", "Fullscreen" } },
+    [O_SCREEN]    = { "Window",       { NULL } },            /* 1x .. Nx, Fullscreen (value_name) */
     [O_WIDE]      = { "Widescreen",   { "Off", "16:9", "16:10", "21:9", "Fill" } },
     [O_HUD]       = { "HUD",          { "Classic", "Off", "Overlay" } },
-    [O_PIXELS]    = { "Pixels",       { "Tall", "Square" } },
     [O_FILTER]    = { "Filter",       { "Sharp", "Nearest", "Smooth" } },
-    [O_SCALING]   = { "Scaling",      { "Any", "Whole" } },
+    [O_SCALING]   = { "Integer Scaling", { "Off", "On" } },
     [O_VSYNC]     = { "Vsync",        { "Off", "On" } },
     [O_FRAMERATE] = { "Framerate",    { "Original", "Smooth" } },
     [O_RUNAHEAD]  = { "Run-ahead",    { "Off", "On" } },
@@ -45,7 +47,7 @@ static const struct { const char *label; const char *values[6]; } opt[O_COUNT] =
 };
 static const struct { const char *name; int n; int ids[7]; } pages[] = {
     { "Game",    6, { O_SOUND, O_MUSIC, O_TURBO, O_DECAF, O_BRAND, O_CONTROLS } },
-    { "Display", 7, { O_SCREEN, O_WIDE, O_HUD, O_PIXELS, O_FILTER, O_SCALING, O_VSYNC } },
+    { "Display", 6, { O_SCREEN, O_WIDE, O_HUD, O_FILTER, O_SCALING, O_VSYNC } },
     { "Extras",  5, { O_FRAMERATE, O_RUNAHEAD, O_FADES, O_TEXT, O_AUDIO } },
 };
 #define NPAGES (int)(sizeof pages / sizeof pages[0])
@@ -55,7 +57,18 @@ static int sb_ok;
 static int changed[O_COUNT];
 static const double wide_r[5] = { 0, 16.0 / 9, 16.0 / 10, 21.0 / 9, -2 };
 
-static int nvalues(int id) { int n = 0; while (n < 6 && opt[id].values[n]) n++; return n; }
+static int nvalues(int id)
+{
+    if (id == O_SCREEN) return mn_scale_max + 1;
+    int n = 0; while (n < 6 && opt[id].values[n]) n++; return n;
+}
+static const char *value_name(int id, int v)
+{
+    static char t[16];
+    if (id != O_SCREEN) return opt[id].values[v];
+    if (v >= mn_scale_max) return "Fullscreen";
+    snprintf(t, sizeof t, "%dx", v + 1); return t;
+}
 
 static int get(int id)
 {
@@ -65,7 +78,7 @@ static int get(int id)
     case O_TURBO: return cfg[0x33] != 0;
     case O_DECAF: return decaf_on != 0;
     case O_BRAND: return hh_cfg.branding != 0;
-    case O_SCREEN: return hh_cfg.fullscreen != 0;
+    case O_SCREEN: return hh_cfg.fullscreen || mn_scale_cur > mn_scale_max ? mn_scale_max : (mn_scale_cur < 1 ? 1 : mn_scale_cur) - 1;
     case O_WIDE: {
         double r = settings_widescreen();
         if (r == 0) return 0;
@@ -74,7 +87,6 @@ static int get(int id)
         for (int i = 2; i < 4; i++) if ((r - wide_r[i]) * (r - wide_r[i]) < (r - wide_r[best]) * (r - wide_r[best])) best = i;
         return best; }
     case O_HUD: return hh_cfg.hud == 1 ? 0 : hh_cfg.hud == 0 ? 1 : 2;
-    case O_PIXELS: return !hh_cfg.aspect;
     case O_FILTER: return hh_cfg.filter;
     case O_SCALING: return hh_cfg.integer != 0;
     case O_VSYNC: return hh_cfg.vsync != 0;
@@ -105,10 +117,12 @@ static void set(int id, int v)
     case O_TURBO: cfg[0x33] = (uint8_t)v; break;
     case O_DECAF: decaf_on = v; break;
     case O_BRAND: hh_cfg.branding = mn_brand = v; mn_blit_pic("config_blank.pcx", 0, 66); break;
-    case O_SCREEN: hh_cfg.fullscreen = v; break;
+    case O_SCREEN:
+        hh_cfg.fullscreen = v >= mn_scale_max;
+        if (!hh_cfg.fullscreen) hh_cfg.scale = mn_scale_cur = v + 1;
+        break;
     case O_WIDE: hh_cfg.widescreen = wide_r[v]; break;
     case O_HUD: hh_cfg.hud = v == 0 ? 1 : v == 1 ? 0 : 2; break;
-    case O_PIXELS: hh_cfg.aspect = !v; break;
     case O_FILTER: hh_cfg.filter = v; break;
     case O_SCALING: hh_cfg.integer = v; break;
     case O_VSYNC: hh_cfg.vsync = v; break;
@@ -119,6 +133,8 @@ static void set(int id, int v)
     case O_AUDIO: hh_cfg.audio_hq = v; break;
     }
     changed[id] = 1;
+    /* the main menu's song, kept playing, stops when sound or music is switched off */
+    if (mn_music_kept && (id == O_SOUND || id == O_MUSIC) && (cfg[0] != 2 || cfg[3])) { snd_stop(); mn_music_kept = 0; }
     if (mn_apply_hook) mn_apply_hook();
 }
 
@@ -133,10 +149,13 @@ static void save(void)                          /* the changed port settings int
         switch (id) {
         case O_DECAF: settings_set("decaf", v ? "1" : "0"); break;
         case O_BRAND: settings_set("branding", v ? "halloween" : "carnage"); break;
-        case O_SCREEN: settings_set("fullscreen", v ? "1" : "0"); break;
+        case O_SCREEN: {
+            settings_set("fullscreen", v >= mn_scale_max ? "1" : "0");
+            char t[8]; snprintf(t, sizeof t, "%d", mn_scale_cur);
+            if (v < mn_scale_max) settings_set("scale", t);
+            break; }
         case O_WIDE: settings_set("widescreen", wide_s[v]); break;
         case O_HUD: settings_set("hud", hud_s[v]); break;
-        case O_PIXELS: settings_set("aspect", v ? "square" : "4:3"); break;
         case O_FILTER: settings_set("filter", filt_s[v]); break;
         case O_SCALING: settings_set("integer", v ? "1" : "0"); break;
         case O_VSYNC: settings_set("vsync", v ? "1" : "0"); break;
@@ -163,7 +182,7 @@ static void draw(int page, int row)
         int id = pages[page].ids[i], sel = i == row, v = get(id);
         int dim = !usable(id, v);
         mn_label(LABEL_X, ROW_Y(i), opt[id].label, sel, dim);
-        const char *s = opt[id].values[v];
+        const char *s = value_name(id, v);
         int x = VAL_R - mn_text_width(s);
         mn_text(x, ROW_Y(i), s, dim ? c_dim : sel ? c_sel : c_val, 2);
         if (sel && !dim && nvalues(id) > 1) {
@@ -194,7 +213,8 @@ void mn_options(uint8_t *cfg_, int sb_ok_, void (*controls)(void))
     memset(changed, 0, sizeof changed);
     int page = 0, row = 0;
     mn_pad_menu = 1;
-    draw(page, row);
+    draw(page, row);                    /* (the caller has loaded the picture with the screen off) */
+    fe_fade_out(); g_screen(1); fe_fade_in();
     for (;;) {
         int k = tp_readkey(), ext = 0;
         if (k == 0) ext = tp_readkey();
@@ -218,4 +238,5 @@ void mn_options(uint8_t *cfg_, int sb_ok_, void (*controls)(void))
     }
     mn_pad_menu = 0;
     save();
+    fe_fade_out();
 }

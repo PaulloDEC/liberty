@@ -72,7 +72,7 @@ void fe_set_palette(uint16_t pal) { g_set_palette(((uint32_t)DSEG << 16) | pal);
 int fe_clean_fades;      /* Enhanced (fades = clean): a fade of a picture nobody can see is instant */
 void fe_fade_out(void)
 {
-    B(FE->cyc_on) = 0;
+    if (FE->cyc_on) B(FE->cyc_on) = 0;
     memmove(LP(DSEG, U.pal_cur), LP(DSEG, U.pal_work), 0x300);
     if (fe_clean_fades && !g_screen_on && !(FE->music_fade && B(FE->music_fade))) {
         memset(LP(DSEG, U.pal_cur), 0, 0x300);
@@ -91,7 +91,7 @@ void fe_fade_out(void)
 /* s00ec_0678: fade from black up to the working palette */
 void fe_fade_in(void)
 {
-    B(FE->cyc_on) = 0;
+    if (FE->cyc_on) B(FE->cyc_on) = 0;
     memset(LP(DSEG, U.pal_cur), 0, 0x300);
     uint8_t done;
     do {
@@ -140,6 +140,19 @@ void fe_music_play(void)
     if (!sb()) return;
     B(FE->music_end) = 0;
     snd_play(B(U.cfg + 3) != 0);
+}
+
+/* Enhanced (not in the DOS game): the song a previous program left playing becomes this one's,
+ * as if fe_music_load / fe_snd_start / fe_music_play had run; 0 if there is none */
+int fe_music_adopt(void)
+{
+    if (!sb() || !snd_running()) return 0;
+    W(FE->music_handle) = 1;
+    W(FE->snd_rate) = B(U.cfg) == 2 ? 0x4000 : 0x2000;
+    B(FE->music_end) = 0;
+    B(FE->music_vol) = 0xff;
+    snd_volume_attach(FE->music_vol);
+    return 1;
 }
 
 /* s0170_0888: stop the SB output */

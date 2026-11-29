@@ -69,6 +69,9 @@ void g_draw_layer(uint16_t layer, uint8_t mode)
             int16_t py = (int16_t)(ty * 16 - (sy & 15));
             if (g_layer_bounds) {
                 int mx = ((int16_t)sx >> 4) + tx, my = ((int16_t)sy >> 4) + ty;
+                /* the backdrop (a quarter-speed layer, narrower than the views can reach on
+                   very wide screens) repeats sideways rather than ending in black */
+                if (mode == 0 && w) mx = ((mx % (int)w) + (int)w) % (int)w;
                 if (mx < 0 || my < 0 || mx >= w || my >= W(layer + 2)) {
                     if (mode == 0) tile_fill(py, px, 0);
                     if (tx == 0x12) break;

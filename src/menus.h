@@ -10,7 +10,9 @@ void mn_text(int x, int y, const char *s, const uint8_t *col, int ncol);
 void mn_main_menu(void);
 extern int mn_brand;                   /* 0 Alien Carnage, 1 Halloween Harry */
 extern int mn_pad_menu;                /* a menu is reading the pad as arrows / Enter / Esc */
-extern void (*mn_apply_hook)(void);    /* the platform takes up changed settings */
+extern void (*mn_apply_hook)(void);
+extern int mn_scale_cur, mn_scale_max; /* the window's size multiple, the largest that fits */
+extern int mn_music_kept;              /* HARRY9's song plays on through Game Options */    /* the platform takes up changed settings */
 const char *mn_title(void);            /* the game's name for the branding */
 uint8_t *mn_file_override(const char *name, uint32_t *size);   /* vf_override_hook */
 void mn_blit_pic(const char *name, int y0, int y1);   /* rows y0..y1-1 of a liberty/ picture */

@@ -551,3 +551,20 @@ from the launch.
 - Original menus (menus = original) and Original mode: unchanged; t_fe harry0 5/5, harry11 6/6,
   suite 154 x "0 failed".
 - Not done yet: a 60 fps cap choice for Framerate.
+- Revision (2026-11-29, Paul's notes): Pixels dropped from the menu (aspect stays an ini key);
+  "Scaling Any/Whole" -> "Integer Scaling Off/On"; Screen -> Window: 1x..Nx / Fullscreen (N =
+  the largest multiple of win_base() that fits 95% x 90% of the desktop's usable area; choosing
+  one resizes and centres the window at once, saved as scale + fullscreen).  Widescreen keeps
+  Off / 16:9 / 16:10 / 21:9 / Fill (a fixed shape in a differently shaped window letterboxes:
+  useful for testing shapes without the monitor).
+- Menu music through Game Options (Enhanced): HARRY9 leaves the song running (snd_volume_detach:
+  the mixer's volume byte would otherwise point into the next program's data) and sets
+  mn_music_kept; HARRY9 on return adopts it after its fade-in (fe_music_adopt: FE music vars set
+  as if loaded/started, volume re-attached) instead of reloading INS.MOD.  Options stops it at
+  once if Sound leaves Sound Blaster or Music goes off.  Checked with HH_WAV: the level curve is
+  identical to a run that never left the menu.
+- Game Options fades in and out like the other screens (fe_fade_out / g_screen / fe_fade_in;
+  fe_fade_* now skip the cycling flag when a module has none: HARRY0's cyc_on is 0).
+- Widescreen at 21:9 showed black left of the backdrop near a level's left end (the quarter-speed
+  layer is narrower than such views reach): with g_layer_bounds the backdrop now repeats
+  sideways (gfx.c).  Captured 16:9, 16:10, 21:9 x HUD classic/off/overlay in the demo.

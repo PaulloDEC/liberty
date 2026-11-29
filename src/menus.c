@@ -21,7 +21,7 @@ int mn_enabled;
 int mn_wide_active;                     /* the main menu is on screen: present may widen it */
 int mn_wide_w;
 uint8_t *mn_wide_px;                    /* mn_wide_w x 200 */
-int mn_brand, mn_pad_menu;
+int mn_brand, mn_pad_menu, mn_scale_cur, mn_scale_max = 1, mn_music_kept;
 void (*mn_apply_hook)(void);
 
 static struct { int w, h; uint8_t *px; } glyph[128];

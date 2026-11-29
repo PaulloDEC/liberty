@@ -24,7 +24,8 @@ Sound: choose Sound Blaster in the game's setup screen for music and digital eff
 (PC speaker effects otherwise).
 
 Game Options (new menus): Up/Down choose, Left/Right or Enter change, PgUp/PgDn (or the
-shoulder buttons) turn the page, Esc saves and leaves.  Changes take effect at once.
+shoulder buttons) turn the page, Esc saves and leaves.  Changes take effect at once
+(Window sets the window size as a multiple of the picture, or fullscreen).
 Branding: Alien Carnage or Halloween Harry title art (branding = carnage / halloween); the
 Halloween Harry pictures go in the liberty folder (made with tools/liberty_assets.py).
 

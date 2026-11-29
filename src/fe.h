@@ -30,6 +30,7 @@ void fe_init_screen(void);                         /* s00ec_00d3 */
 void fe_music_load(const char *name, int halve);              /* s020b_04af: "x.mod" -> x.4md */
 void fe_snd_start(void);                           /* s0170_06ab */
 void fe_music_play(void);                          /* s0170_08f6 */
+int fe_music_adopt(void);                          /* Enhanced: take over a song still playing */
 void fe_music_stop(void);                          /* s0170_0888 */
 void fe_music_free(void);                          /* s0170_094e */
 void fe_delay(uint16_t ms);                        /* Crt.Delay */
