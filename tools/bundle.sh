@@ -3,5 +3,5 @@
 cd "$(dirname "$0")/../.."
 out="work/hh_port_$(date +%Y%m%d_%H%M).zip"
 rm -f "$out"
-zip -qr "$out" port -x "*.pyc" -x "*/__pycache__/*"
+zip -qr "$out" port -x "port/build/*" -x "*.pyc" -x "*/__pycache__/*"
 echo "$out"

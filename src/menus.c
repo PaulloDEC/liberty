@@ -21,6 +21,8 @@ int mn_enabled;
 int mn_wide_active;                     /* the main menu is on screen: present may widen it */
 int mn_wide_w;
 uint8_t *mn_wide_px;                    /* mn_wide_w x 200 */
+int mn_brand, mn_pad_menu;
+void (*mn_apply_hook)(void);
 
 static struct { int w, h; uint8_t *px; } glyph[128];
 static int font_ok;     /* (loaded whenever the files are there, also in Original mode, for notes) */
@@ -149,4 +151,78 @@ int mn_text_rgb(uint32_t *buf, int bw, int bh, int x, int y, const char *s, uint
         x += glyph[c].w + 1;
     }
     return 1;
+}
+
+const char *mn_title(void) { return mn_brand ? "Halloween Harry" : "Alien Carnage"; }
+
+static int same(const char *a, const char *b)
+{
+    for (; *a && *b; a++, b++) {
+        int x = *a >= 'a' && *a <= 'z' ? *a - 32 : *a, y = *b >= 'a' && *b <= 'z' ? *b - 32 : *b;
+        if (x != y) return 0;
+    }
+    return *a == *b;
+}
+
+/* Branding: the pictures that name the game come from liberty/halloween/ when that branding is
+ * chosen (the game's own are Alien Carnage's); with the new menus, the difficulty and set-up
+ * screens are the brand's wordless pictures, the words being written by mn_difficulty /
+ * mn_options.  Anything missing: the game's own picture. */
+uint8_t *mn_file_override(const char *name, uint32_t *size)
+{
+    const char *f = NULL;
+    if (same(name, "CONFIG2.PCX")) f = mn_enabled ? "config_blank.pcx" : mn_brand ? "config2.pcx" : NULL;
+    else if (same(name, "DL.PCX")) f = mn_enabled ? "dl_blank.pcx" : mn_brand ? "dl.pcx" : NULL;
+    else if (same(name, "ALIEN-6.PCX")) f = mn_brand ? "alien-6.pcx" : NULL;
+    else if (same(name, "ALIEN-8.PCX")) f = mn_brand ? "alien-8.pcx" : NULL;
+    if (!f) return NULL;
+    char p[64]; snprintf(p, sizeof p, "%s/%s", mn_brand ? "halloween" : "carnage", f);
+    long n; uint8_t *d = read_all(p, &n);
+    if (d && (n < 128 || d[0] != 10)) { free(d); d = NULL; }
+    if (d) *size = (uint32_t)n;
+    return d;
+}
+
+void mn_blit_pic(const char *name, int y0, int y1)
+{
+    int w, h; char p[64];
+    snprintf(p, sizeof p, "%s/%s", mn_brand ? "halloween" : "carnage", name);
+    uint8_t *px = load_pcx(p, &w, &h);
+    if (px && w == 320 && h == 200)
+        for (int y = y0 < 0 ? 0 : y0; y < y1 && y < 200; y++) memcpy(MEM + 0xa0000 + y * 320, px + y * 320, 320);
+    free(px);
+}
+
+/* colours of the set-up and difficulty screens (CONFIG2.PCX and DL.PCX share their palette) */
+static const uint8_t c_text[] = { 68, 75 }, c_first[] = { 117, 122 }, c_sel[] = { 96, 102 },
+                     c_sel_first[] = { 112, 119 }, c_dim[] = { 72, 77 };
+
+void mn_label(int x, int y, const char *s, int sel, int dim)
+{
+    char first[2] = { s[0], 0 };
+    if (!s[0]) return;
+    mn_text(x, y, first, dim ? c_dim : sel ? c_sel_first : c_first, 2);
+    mn_text(x + glyph[(unsigned char)s[0] & 0x7f].w + 1, y, s + 1, dim ? c_dim : sel ? c_sel : c_text, 2);
+}
+
+/* the difficulty screen's words, over the wordless DL picture (at the original's places: the
+ * selection box is drawn by HARRY11 at y = 95 + 12 * choice) */
+void mn_difficulty(void)
+{
+    static const uint8_t foot[] = { 67, 72 };
+    if (!mn_enabled) return;
+    mn_text(130, 96, "Easy", c_text, 2);
+    mn_text(130, 108, "Medium", c_text, 2);
+    mn_text(130, 120, "Hard", c_text, 2);
+    mn_text(85, 183, "Move", foot, 2);
+    mn_text(168, 183, "Select", foot, 2);
+    mn_text(243, 183, "Exit", foot, 2);
+}
+
+void mn_difficulty_note(int sel)
+{
+    static const char *note[3] = { "Easier monsters, Cheaper weapons.", "", "Harder monsters, Expensive weapons." };
+    for (int y = 138; y < 160; y++) memset(MEM + 0xa0000 + y * 320, 0, 320);
+    if (sel < 0 || sel > 2 || !note[sel][0]) return;
+    mn_text(160 - mn_text_width(note[sel]) / 2, 140, note[sel], c_text, 2);
 }

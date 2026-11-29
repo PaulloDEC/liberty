@@ -147,6 +147,14 @@ static void bios_push(int ascii, int scan)
 static void pad_button(int b, int down)
 {
     int sc = 0;
+    if (mn_pad_menu) {                  /* a Liberty menu: the pad as arrows, Enter, Esc, PgUp/PgDn */
+        static const int ext[15] = { [9] = 0x49, [10] = 0x51, [11] = 0x48, [12] = 0x50, [13] = 0x4b, [14] = 0x4d };
+        if (!down) return;
+        if (b == 0 || b == 3) bios_push(13, 0x1c);
+        else if (b == 1 || b == 6) bios_push(27, 0x01);
+        else if (b < 15 && ext[b]) bios_push(0, ext[b]);
+        return;
+    }
     switch (b) {
     case 11: sc = B(U.cfg + 0x2c); break; case 12: sc = B(U.cfg + 0x2d); break;
     case 13: sc = B(U.cfg + 0x2a); break; case 14: sc = B(U.cfg + 0x2b); break;
@@ -350,15 +358,34 @@ static char osd_msg[64]; static double osd_until;
 static void osd_set(const char *m)
 {
     snprintf(osd_msg, sizeof osd_msg, "%s", m); osd_until = now() + 1.5;
-    if (win) { char t[96]; snprintf(t, sizeof t, "Halloween Harry - %s", m); SDL_SetWindowTitle(win, t); }
+    if (win) { char t[96]; snprintf(t, sizeof t, "%s - %s", mn_title(), m); SDL_SetWindowTitle(win, t); }
 }
 static void osd(uint32_t *buf, int w)
 {
     if (!osd_msg[0]) return;
-    if (now() > osd_until) { osd_msg[0] = 0; if (win) SDL_SetWindowTitle(win, "Halloween Harry"); return; }
+    if (now() > osd_until) { osd_msg[0] = 0; if (win) SDL_SetWindowTitle(win, mn_title()); return; }
     int tw = mn_text_width(osd_msg), x = w - tw - 6;
     for (int y = 2; y < 17; y++) for (int k = x - 3; k < w - 3; k++) if (k >= 0) buf[y * w + k] = 0xff000000u;
     mn_text_rgb(buf, w, 200, x, 3, osd_msg, 0xffffffffu, 0xff8080a0u);
+}
+
+static void audio_lock(int on);
+/* Game Options changed a setting: take it up at once */
+static void apply_settings(void)
+{
+    if (!win) return;
+    int fs = (SDL_GetWindowFlags(win) & SDL_WINDOW_FULLSCREEN_DESKTOP) != 0;
+    if (fs != hh_cfg.fullscreen) SDL_SetWindowFullscreen(win, hh_cfg.fullscreen ? SDL_WINDOW_FULLSCREEN_DESKTOP : 0);
+#if SDL_VERSION_ATLEAST(2, 0, 18)
+    if (ren) SDL_RenderSetVSync(ren, hh_cfg.vsync);
+#endif
+    aspect = hh_cfg.aspect;
+    ws_shape = settings_widescreen(); ws_hud = hh_cfg.hud;
+    ip_enabled = settings_high_fps(); ra_enabled = settings_runahead();
+    audio_lock(1); sb_set_hq(settings_audio_hq()); audio_lock(0);
+    { extern int fe_clean_fades; fe_clean_fades = settings_clean_fades(); }
+    { extern int h1_skip_title; h1_skip_title = !settings_text_screens(); }
+    SDL_SetWindowTitle(win, mn_title());
 }
 
 static void present(void)
@@ -477,7 +504,10 @@ static void pump(void)
         case SDL_KEYDOWN: case SDL_KEYUP: {
             int down = e.type == SDL_KEYDOWN;
             if (down && e.key.keysym.scancode == 40 && (e.key.keysym.mod & KMOD_ALT)) {     /* Alt+Enter */
-                if (!e.key.repeat) SDL_SetWindowFullscreen(win, (SDL_GetWindowFlags(win) & SDL_WINDOW_FULLSCREEN_DESKTOP) ? 0 : SDL_WINDOW_FULLSCREEN_DESKTOP);
+                if (!e.key.repeat) {
+                    hh_cfg.fullscreen = !(SDL_GetWindowFlags(win) & SDL_WINDOW_FULLSCREEN_DESKTOP);
+                    SDL_SetWindowFullscreen(win, hh_cfg.fullscreen ? SDL_WINDOW_FULLSCREEN_DESKTOP : 0);
+                }
                 break;
             }
             if (down && e.key.keysym.scancode == SDL_SCANCODE_F12 && !(e.key.keysym.mod & (KMOD_CTRL | KMOD_ALT | KMOD_SHIFT))) {
@@ -613,7 +643,7 @@ static void kb_bios(int on) { bios_mode = on; bios_n = 0; bios_ext = -1; }
 static void fatal(const char *msg)
 {
     fprintf(stderr, "Fatal: %s\n", msg);
-    SDL_ShowSimpleMessageBox(0x10, "Halloween Harry", msg, win);
+    SDL_ShowSimpleMessageBox(0x10, mn_title(), msg, win);
     do_halt(0xff);
 }
 static void runerror(int code) { char m[64]; snprintf(m, sizeof m, "Runtime error %d", code); fatal(m); }
@@ -686,6 +716,7 @@ int main(int argc, char **argv)
     ip_enabled = settings_high_fps(); ip_init();
     ra_enabled = settings_runahead(); ra_init();
     ws_shape = settings_widescreen(); ws_hud = hh_cfg.hud;
+    mn_brand = hh_cfg.branding; vf_override_hook = mn_file_override; mn_apply_hook = apply_settings;
     mn_init(settings_new_menus());
     m_fix_prompts = 1;                   /* (in both modes: the original's N never worked) */
     g_screen_hook = screen_hook;
@@ -716,7 +747,7 @@ int main(int argc, char **argv)
             if (scale < 1) scale = 1;
         }
     }
-    win = SDL_CreateWindow("Halloween Harry", SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED, base_w * scale,
+    win = SDL_CreateWindow(mn_title(), SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED, base_w * scale,
                            base_h * scale, SDL_WINDOW_RESIZABLE | SDL_WINDOW_ALLOW_HIGHDPI | (fullscreen ? SDL_WINDOW_FULLSCREEN_DESKTOP : 0));
     if (win) SDL_SetWindowMinimumSize(win, 320, base_h);
     ren = win ? SDL_CreateRenderer(win, -1, SDL_RENDERER_ACCELERATED | SDL_RENDERER_TARGETTEXTURE | (hh_cfg.vsync ? SDL_RENDERER_PRESENTVSYNC : 0)) : NULL;
@@ -745,7 +776,7 @@ int main(int argc, char **argv)
     mod_unported_hook = unported; fe_sb_probe_hook = sb_present;
     { FILE *t = fs_open("HARRY5.-0", "rb");
       if (!t) { const char *m = "HARRY5.-0 not found: use -d <Alien Carnage folder>";
-                fprintf(stderr, "%s\n", m); SDL_ShowSimpleMessageBox(0x10, "Halloween Harry", m, win); return 1; }
+                fprintf(stderr, "%s\n", m); SDL_ShowSimpleMessageBox(0x10, mn_title(), m, win); return 1; }
       fclose(t); }
     t_next_tick = t_start = now();
     int j = setjmp(halt_jb);

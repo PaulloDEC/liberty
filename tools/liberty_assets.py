@@ -10,12 +10,21 @@ Reads from the art folder (any that are present):
                                the menu's palette (INFOCOM.PCX)
   main_menu_wide.png           the same widened for widescreen (any width up to 640, the 320-wide
                                picture in the middle)
+  the branding pictures (indexed, 320x200, each with its own palette), <b> = carnage | halloween:
+    title_screen_<b>.png, unknown_logo_only_<b>.png,       the four pictures that name the game
+    difficulty_screen_<b>_original.png,                    (ALIEN-6, ALIEN-8, DL and CONFIG2.PCX)
+    config_screen_<b>_original.png
+    difficulty_screen_<b>_blanked.png,                     the difficulty and set-up screens
+    config_screen_<b>_blanked.png                          without their words (new menus)
 and writes into <game folder>/liberty/:
   menufont.jft   the font: for codes 0..127, u16 width, u16 height, then the pixels as shade
                  levels: 0 none, 1 the brightest colour of the glyph, 2 the next, ... (the game
                  picks the colours when it draws, so one font serves white, yellow, ...)
   mainmenu.pcx, mainmenw.pcx   the pictures as 8-bit PCX (their own palette is kept but Liberty
                  uses the menu's)
+  <b>/alien-6.pcx, <b>/alien-8.pcx, <b>/dl.pcx, <b>/config2.pcx   a brand's own pictures, used in
+                 place of the game's when that branding is chosen (the game's are Alien Carnage)
+  <b>/dl_blank.pcx, <b>/config_blank.pcx   the wordless screens for the new menus
 Needs Python 3 with Pillow and numpy.
 """
 import json, os, struct, sys
@@ -88,6 +97,18 @@ def main():
             if im.mode != 'P' or im.size[1] != 200 or im.size[0] > wmax:
                 sys.exit(f'{name}: must be an indexed PNG, 200 high, at most {wmax} wide')
             write_pcx(os.path.join(dst, out), im); print(out, im.size)
+    for b in ('carnage', 'halloween'):
+        for name, out in (('title_screen_%s.png', 'alien-6.pcx'), ('unknown_logo_only_%s.png', 'alien-8.pcx'),
+                          ('difficulty_screen_%s_original.png', 'dl.pcx'), ('config_screen_%s_original.png', 'config2.pcx'),
+                          ('difficulty_screen_%s_blanked.png', 'dl_blank.pcx'), ('config_screen_%s_blanked.png', 'config_blank.pcx')):
+            p = os.path.join(src, name % b)
+            if not os.path.exists(p):
+                continue
+            im = Image.open(p)
+            if im.mode != 'P' or im.size != (320, 200):
+                sys.exit(f'{name % b}: must be an indexed PNG, 320x200')
+            os.makedirs(os.path.join(dst, b), exist_ok=True)
+            write_pcx(os.path.join(dst, b, out), im); print(f'{b}/{out}')
 
 
 if __name__ == '__main__':

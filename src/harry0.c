@@ -13,6 +13,7 @@
 #include "vf.h"
 #include "game.h"
 #include "fe.h"
+#include "menus.h"
 
 const char *(*h0_blaster_hook)(void);
 extern void (*m_kb_bios_hook)(int on);
@@ -174,6 +175,11 @@ void harry0_main(void)
     fe_init_screen();
     g_load_bigfont(pstr("harry1.jft"));
     config_screen();
+    if (mn_enabled) {                     /* Enhanced: the Game Options pages (options.c) */
+        mn_options(&CFG(0), SB_FOUND, redefine);
+        m_save_cfg();
+        tp_halt(0);
+    }
     markers();
     for (;;) {
         KEY = upcase(tp_readkey());

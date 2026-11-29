@@ -11,6 +11,7 @@
 #include "vf.h"
 #include "game.h"
 #include "fe.h"
+#include "menus.h"
 
 static const fe_module M = {
     .file = "HARRY11.-0", .dgroup = 0x05ad,
@@ -52,6 +53,7 @@ static int any_key(void) { return KS(0x48) | KS(0x50) | IN(2) | IN(3) | IN(4) | 
 static void difficulty(void)
 {
     pcx("dl.pcx");
+    mn_difficulty();                      /* Enhanced: the words over the wordless picture */
     CHOSEN = 0;
     uint16_t sel = 1;
 #define BOX(c) fe_frame_box(0x69, (uint16_t)(sel * 12 + 0x5f), 0xc8, (uint16_t)(sel * 12 + 0x6b), (uint8_t)(c))
@@ -66,7 +68,8 @@ static void difficulty(void)
         if ((KS(0x48) || IN(2)) && sel > 0) sel--;
         if ((KS(0x50) || IN(3)) && sel < 2) sel++;
         if (KS(1)) tp_halt(0xfd);
-        if (sel == 0) text(0x1e, 0x8c, "Easier monsters, Cheaper weapons.");
+        if (mn_enabled) mn_difficulty_note(sel);
+        else if (sel == 0) text(0x1e, 0x8c, "Easier monsters, Cheaper weapons.");
         else if (sel == 1) fe_fill_block(0, 0x8c, 0x140, 0xa0, 0);
         else if (sel == 2) text(0x19, 0x8c, "Harder monsters, Expensive weapons.");
         if (!(IN(4) | KS(0x1c) | KS(0x1d) | KS(0x39))) continue;

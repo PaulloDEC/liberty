@@ -23,6 +23,11 @@ scale, aspect, vsync.
 Sound: choose Sound Blaster in the game's setup screen for music and digital effects
 (PC speaker effects otherwise).
 
+Game Options (new menus): Up/Down choose, Left/Right or Enter change, PgUp/PgDn (or the
+shoulder buttons) turn the page, Esc saves and leaves.  Changes take effect at once.
+Branding: Alien Carnage or Halloween Harry title art (branding = carnage / halloween); the
+Halloween Harry pictures go in the liberty folder (made with tools/liberty_assets.py).
+
 Decaf Mode: press F12 while playing (or set decaf = 1 in harryport.ini) for gentler movement:
 smaller steps, a short tap moves one step, slower running, the jetpack keeps your momentum and
 letting go of it eases into the fall.  The decaf_* settings tune it.

@@ -522,3 +522,32 @@ Things to watch (not seen yet): x positions that are no longer multiples of 8 (w
 nothing in the code tests alignment (grepped), but lifts, doors and shops are worth trying;
 the decaf fall has no "hold Down to drop faster"; the jet's own physics are unchanged apart
 from the launch.
+
+## Game Options, difficulty text and branding (Phase 4/5 part, 2026-11-29)
+- Branding (harryport.ini branding = carnage | halloween; mn_brand): vf_override_hook (vf.c,
+  first thing in vf_load) -> mn_file_override (menus.c) serves liberty/<brand>/ files for
+  ALIEN-6.PCX (title, HARRY15 credits), ALIEN-8.PCX (logo, HARRY15), DL.PCX (HARRY11) and
+  CONFIG2.PCX (HARRY0); Carnage = the game's own unless the new menus want the wordless
+  versions (dl_blank / config_blank).  Missing file: the bank's.  Window title follows
+  (mn_title).  CONFIG2 and DL palettes are the same in both brands; title/logo palettes differ
+  (each PCX carries its own).  liberty_assets.py makes the files from Paul's PNGs.
+- Game Options (options.c, HARRY0 when mn_enabled): replaces the hot-key loop after the SB probe
+  and BLASTER parse.  Three pages (Game: Sound, Music, Turbo, Decaf, Branding, Controls;
+  Display: Screen, Widescreen, HUD, Pixels, Filter, Scaling, Vsync; Extras: Framerate,
+  Run-ahead, Fades, Text Screens, Audio).  Rows at cell top 72 + 12i, label x 82 (first letter
+  orange 117/122, else 68/75; selected 112/119 + 96/102; unusable 72/77), values right-aligned
+  to x 226 with < > on the chosen line, page line at 159, green footer (89/93) at 181.
+  Input = BIOS keys (arrows, PgUp/PgDn, Enter, Esc); with mn_pad_menu the pad pushes those
+  (d-pad/stick arrows, A/Y Enter, B/Start Esc, shoulders PgUp/PgDn).  Changes apply at once
+  (mn_apply_hook = sdl_main apply_settings: fullscreen, vsync via SDL_RenderSetVSync, aspect,
+  widescreen/HUD, interpolation/run-ahead flags, mixer quality, fades, text screens, title);
+  HARRY.CFG fields as before (m_save_cfg), the port's settings that were changed go to
+  harryport.ini via settings_set (replaces the key's line, keeps comments; appends if absent).
+  Choosing Sound Blaster turns music back on (the DOS screen left it off).  Controls = the
+  original redefine() for now (Phase 4 will replace it); joystick centring dropped.
+- Difficulty (HARRY11, new menus): DL wordless picture + Easy/Medium/Hard at x 130, cell tops
+  96/108/120 (the box is at 95 + 12 * choice), colours 68/75; footer words at the original's
+  places (Move 85, Select 168, Exit 243; 67/72); the note line in the menu font at y 140.
+- Original menus (menus = original) and Original mode: unchanged; t_fe harry0 5/5, harry11 6/6,
+  suite 154 x "0 failed".
+- Not done yet: a 60 fps cap choice for Framerate.

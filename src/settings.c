@@ -23,7 +23,7 @@
 static int clampi(int v, int a, int b) { return v < a ? a : v > b ? b : v; }
 #include "files.h"
 
-hh_settings hh_cfg = { HH_ORIGINAL, -1, 0, 0, 1, HH_SHARP, 0, 1, -1, -1, -1, -1, -1, 1, -1 };
+hh_settings hh_cfg = { HH_ORIGINAL, -1, 0, 0, 1, HH_SHARP, 0, 1, -1, -1, -1, -1, -1, 1, -1, 0 };
 
 static const char *FILE_NAME = "harryport.ini";
 static const char *DEFAULT_TEXT =
@@ -64,6 +64,9 @@ static const char *DEFAULT_TEXT =
     "# menus = new (menus written with real text, from the liberty folder when it is there) or\n"
     "#         original (the DOS pictures); auto = new in enhanced mode\n"
     "menus = auto\n"
+    "# branding = carnage (Alien Carnage, as this release) or halloween (Halloween Harry's own title\n"
+    "#            pictures, from the liberty folder)\n"
+    "branding = carnage\n"
     "# Decaf Mode: gentler movement (F12 switches it on and off while playing; never in demos)\n"
     "decaf = 0\n"
     "#   running speed in pixels a frame (the DOS game: 8), the first steps of a walk (8),\n"
@@ -108,6 +111,7 @@ static void apply(const char *k, const char *v)
     }
     else if (!strcmp(k, "hud")) hh_cfg.hud = !strcmp(v, "off") || !strcmp(v, "0") ? 0 : !strcmp(v, "overlay") ? 2 : 1;
     else if (!strcmp(k, "menus")) hh_cfg.menus = !strcmp(v, "new") ? 1 : !strcmp(v, "original") ? 0 : -1;
+    else if (!strcmp(k, "branding")) hh_cfg.branding = !strcmp(v, "halloween");
     else if (!strcmp(k, "decaf")) decaf_on = atoi(v) != 0 || !strcmp(v, "on");
     else if (!strcmp(k, "decaf_run_speed")) decaf_cfg.run_speed = clampi(atoi(v), 1, 16);
     else if (!strcmp(k, "decaf_min_step")) decaf_cfg.min_step = clampi(atoi(v), 1, 16);
@@ -168,3 +172,39 @@ int settings_text_screens(void) { return hh_cfg.text_screens < 0 ? hh_cfg.mode !
 int settings_clean_fades(void) { return hh_cfg.fades < 0 ? hh_cfg.mode == HH_ENHANCED : hh_cfg.fades; }
 double settings_widescreen(void) { return hh_cfg.widescreen == -1 ? (hh_cfg.mode == HH_ENHANCED ? -2 : 0) : hh_cfg.widescreen; }
 int settings_new_menus(void) { return hh_cfg.menus < 0 ? hh_cfg.mode == HH_ENHANCED : hh_cfg.menus; }
+
+void settings_set(const char *key, const char *value)
+{
+    char path[1100]; snprintf(path, sizeof path, "%s/%s", g_datadir, FILE_NAME);
+    FILE *f = fopen(path, "rb");
+    char *old = NULL; long n = 0;
+    if (f) {
+        fseek(f, 0, SEEK_END); n = ftell(f); fseek(f, 0, SEEK_SET);
+        old = malloc((size_t)(n > 0 ? n : 0) + 1);
+        if (old) { n = (long)fread(old, 1, (size_t)(n > 0 ? n : 0), f); old[n] = 0; }
+        fclose(f);
+    }
+    if (!old) { old = malloc(1); if (!old) return; old[0] = 0; n = 0; }
+    size_t cap = (size_t)n + strlen(key) + strlen(value) + 16;
+    char *out = malloc(cap); if (!out) { free(old); return; }
+    size_t o = 0; int done = 0;
+    for (char *p = old; *p; ) {
+        char *e = strchr(p, '\n'); size_t len = e ? (size_t)(e - p) + 1 : strlen(p);
+        const char *q = p; while (*q == ' ' || *q == '\t') q++;
+        size_t kl = strlen(key);
+        int match = !done && *q != '#' && !strncmp(q, key, kl);
+        if (match) { const char *r = q + kl; while (*r == ' ' || *r == '\t') r++; match = *r == '='; }
+        if (match) {
+            int crlf = len >= 2 && p[len - 2] == '\r';
+            o += (size_t)sprintf(out + o, "%s = %s%s", key, value, crlf ? "\r\n" : "\n"); done = 1;
+        } else { memcpy(out + o, p, len); o += len; }
+        p += len;
+    }
+    if (!done) {
+        if (o && out[o - 1] != '\n') out[o++] = '\n';
+        o += (size_t)sprintf(out + o, "%s = %s\n", key, value);
+    }
+    f = fopen(path, "wb");
+    if (f) { fwrite(out, 1, o, f); fclose(f); }
+    free(old); free(out);
+}

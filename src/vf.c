@@ -15,6 +15,7 @@
 
 static uint8_t *vbuf; static uint32_t vlen, vpos;
 void (*vf_fatal_hook)(const char *msg);
+uint8_t *(*vf_override_hook)(const char *name, uint32_t *size);
 
 static void fatal(const char *msg)
 {
@@ -31,6 +32,7 @@ static void bank_name(char *out)
 /* load entry `name` of a bank into a malloc'ed buffer; returns NULL if absent */
 uint8_t *vf_load(const char *bank, const char *name, uint32_t *size)
 {
+    if (vf_override_hook) { uint8_t *d = vf_override_hook(name, size); if (d) return d; }
     FILE *f = fs_open(bank, "rb");
     if (!f) return NULL;
     uint8_t h[26];
