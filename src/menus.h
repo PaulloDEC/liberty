@@ -6,7 +6,8 @@ struct lib_file;
 extern const struct lib_file *mn_embedded;   /* the built-in art (NULL: only a liberty/ folder) */
 extern int mn_enabled, mn_wide_active, mn_wide_w;
 extern uint8_t *mn_wide_px;
-extern int mn_pic_frame;               /* in play: the frame a full-screen picture came up on */
+extern int mn_pic_frame;
+extern int mn_widescreen;             /* set by the platform: widescreen is on */               /* in play: the frame a full-screen picture came up on */
 void mn_pcx_loaded(const uint8_t *pname);              /* g_pcx_hook */
 int mn_pcx_at(const uint8_t *pname, uint16_t x, uint16_t y);   /* g_pcx_at_hook */
 void mn_init(int enhanced);            /* after the game folder is known */
@@ -22,7 +23,8 @@ const char *mn_title(void);            /* the game's name for the branding */
 uint8_t *mn_file_override(const char *name, uint32_t *size);   /* vf_override_hook */
 void mn_blit_pic(const char *name, int y0, int y1);   /* rows y0..y1-1 of a liberty/ picture */
 void mn_label(int x, int y, const char *s, int sel, int dim);  /* an option label (first letter orange) */
-void mn_options(uint8_t *cfg, int sb_ok, void (*controls)(void));   /* HARRY0 (options.c) */
+void mn_options(uint8_t *cfg, int sb_ok, void (*controls)(void), int ingame);   /* HARRY0, play (options.c) */
+void mn_options_ingame(void);          /* m_options_hook */
 void mn_difficulty(void);              /* HARRY11: the words of DL.PCX */
 void mn_difficulty_note(int sel);      /* HARRY11: the line under the choices */
 int mn_text_rgb(uint32_t *buf, int bw, int bh, int x, int y, const char *s, uint32_t body, uint32_t edge);               /* HARRY9: after loading INFOCOM.PCX */

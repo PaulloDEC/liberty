@@ -156,17 +156,35 @@ static void pad_button(int b, int down)
         else if (b < 15 && ext[b]) bios_push(0, ext[b]);
         return;
     }
+    int play = m_in_session, sc2 = 0;
     switch (b) {
-    case 11: sc = B(U.cfg + 0x2c); break; case 12: sc = B(U.cfg + 0x2d); break;
-    case 13: sc = B(U.cfg + 0x2a); break; case 14: sc = B(U.cfg + 0x2b); break;
-    case 0: sc = B(U.cfg + 0x2e); if (down) bios_push('Y', 0x15); break;     /* A: fire (Y in prompts) */
-    case 1: sc = B(U.cfg + 0x2f); if (down) bios_push('N', 0x31); break;     /* B: thrust (N) */
-    case 2: sc = 0x39; break;                                          /* X: next weapon */
+    case 11: sc = B(U.cfg + 0x2c); if (!play) sc2 = 0x148; break;     /* d-pad: the movement keys */
+    case 12: sc = B(U.cfg + 0x2d); if (!play) sc2 = 0x150; break;     /* (and the arrows in the menus) */
+    case 13: sc = B(U.cfg + 0x2a); if (!play) sc2 = 0x14b; break;
+    case 14: sc = B(U.cfg + 0x2b); if (!play) sc2 = 0x14d; break;
+    case 0:                                                            /* A: fire (Y in prompts) */
+        sc = B(U.cfg + 0x2e);
+        if (play) { if (down) bios_push('Y', 0x15); }
+        else { sc2 = 0x1c; if (down) bios_push(13, 0x1c); }           /* (menus: Enter as well) */
+        break;
+    case 1:                                                            /* B: thrust (N) / back */
+        if (play) { sc = B(U.cfg + 0x2f); if (down) bios_push('N', 0x31); }
+        else { sc = 0x01; if (down) bios_push(27, 0x01); }
+        break;
+    case 2:                                                            /* X: next weapon / select */
+        if (play) sc = 0x39;
+        else { sc = 0x1c; if (down) bios_push(13, 0x1c); }
+        break;
     case 3: sc = 0x1c; if (down) bios_push(13, 0x1c); break;           /* Y: Enter */
-    case 6: sc = 0x01; if (down) bios_push(27, 0x01); break;           /* Start: Esc */
-    case 4: sc = 0x19; break;                                          /* Back: pause */
+    case 4: sc = 0x01; if (down) bios_push(27, 0x01); break;           /* Back: Esc */
+    case 6:                                                            /* Start */
+        if (play && mn_enabled) { if (down) m_options_request = 1; return; }   /* Game Options */
+        if (play) sc = 0x19;                                           /* (original menus: pause) */
+        else { sc = 0x1c; if (down) bios_push(13, 0x1c); }
+        break;
     case 9: sc = 0x49; break; case 10: sc = 0x51; break;               /* shoulders: look up/down */
     }
+    if (sc2 && sc2 != (sc == 0x48 || sc == 0x50 || sc == 0x4b || sc == 0x4d ? sc | 0x100 : sc)) key_event(sc2, down);
     if (sc) key_event(sc > 0x80 ? sc : (sc == 0x48 || sc == 0x50 || sc == 0x4b || sc == 0x4d ? sc | 0x100 : sc), down);
 }
 
@@ -395,7 +413,7 @@ static void apply_settings(void)
     if (ren) SDL_RenderSetVSync(ren, hh_cfg.vsync);
 #endif
     aspect = hh_cfg.aspect;
-    ws_shape = settings_widescreen(); ws_hud = hh_cfg.hud;
+    ws_shape = settings_widescreen(); ws_hud = hh_cfg.hud; mn_widescreen = ws_shape != 0;
     if (!hh_cfg.fullscreen && (mn_scale_cur != applied_scale || fs)) {   /* a size multiple chosen */
         int bw, bh; win_base(&bw, &bh);
         SDL_SetWindowSize(win, bw * mn_scale_cur, bh * mn_scale_cur);
@@ -571,7 +589,9 @@ static void script_keys_ex(int timed)
         p++;
         int down = *p == '+'; p++;
         int sc = (int)strtol(p, (char **)&p, 16);
-        if ((timed && at && f > last_ms_done && f <= ms) || (!timed && !at && f == frames)) {
+        if (((timed && at && f > last_ms_done && f <= ms) || (!timed && !at && f == frames)) && sc >= 0x1000)
+            pad_button(sc - 0x1000, down);              /* 1000 + n: controller button n (SDL's) */
+        else if ((timed && at && f > last_ms_done && f <= ms) || (!timed && !at && f == frames)) {
             key_event(sc, down);
             if (down) {                         /* and the BIOS character, for prompts */
                 static const char row[] = "\0\x1b" "1234567890-=\b\tqwertyuiop[]\r\0asdfghjkl;'`\0\\zxcvbnm,./";
@@ -590,6 +610,10 @@ static void run_timers(void)
     double t = now();
     int n = 0;
     while (t >= t_next_tick && n < 8) { t_tick_due = t_next_tick; mod_timer_tick(); t_next_tick += TICK; n++; ticks_run++; }
+    /* a held-back release is let go anyway once the game has stopped starting frames for a while
+       (a pause, a prompt, a menu: they wait for the key to go up) */
+    for (int k = 0; k < 0x200; k++)
+        if (tap_pending[k] && ticks_run >= tap_down_tick[k] + 8) { tap_pending[k] = 0; key_event_raw(k, 0); }
     if (t > t_next_tick + 1.0) t_next_tick = t;           /* after a stall, don't race */
 }
 
@@ -737,11 +761,12 @@ int main(int argc, char **argv)
     sb_set_hq(settings_audio_hq());
     ip_enabled = settings_high_fps(); ip_init();
     ra_enabled = settings_runahead(); ra_init();
-    ws_shape = settings_widescreen(); ws_hud = hh_cfg.hud;
+    ws_shape = settings_widescreen(); ws_hud = hh_cfg.hud; mn_widescreen = ws_shape != 0;
     mn_embedded = liberty_embedded;
     mn_brand = hh_cfg.branding; vf_override_hook = mn_file_override;
     g_pcx_hook = mn_pcx_loaded; g_pcx_at_hook = mn_pcx_at; mn_apply_hook = apply_settings;
     mn_init(settings_new_menus());
+    if (mn_enabled) m_options_hook = mn_options_ingame;   /* the pad's Start / F3 in play */
     m_fix_prompts = 1;                   /* (in both modes: the original's N never worked) */
     g_screen_hook = screen_hook;
     { extern int fe_clean_fades; fe_clean_fades = settings_clean_fades(); }

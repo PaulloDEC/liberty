@@ -11,7 +11,11 @@ The game folder can also be given on the command line:  liberty -d <folder>
 
 Options: --fullscreen, --scale N (window size), --nocorrect (square pixels instead of 4:3),
          --mission M --zone Z (start a level directly), --demo.
-Alt+Enter toggles fullscreen.  Game controllers are supported.
+Alt+Enter toggles fullscreen.  Game controllers are supported:
+  in play   d-pad / stick move, A fire (Yes in questions), B thrust (No), X next weapon,
+            Y Enter, shoulders look up / down, Back = Esc (quit question), Start = Game Options
+  in menus  d-pad move, A / X / Y / Start choose, B / Back go back, shoulders turn pages
+In play, F3 opens Game Options from the keyboard; P still pauses.
 
 Settings: harryport.ini in the game folder (made on the first run, with notes on every
 setting).  mode = original plays exactly like the DOS game; mode = enhanced turns on the

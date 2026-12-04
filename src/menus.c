@@ -22,7 +22,8 @@ int mn_enabled;
 int mn_wide_active;                     /* a picture with a wide version is on screen */
 int mn_wide_w;
 uint8_t *mn_wide_px;                    /* mn_wide_w x 200: the main menu's or pic_px */
-int mn_pic_frame = -1;                  /* in play: the frame a full-screen picture came up on */
+int mn_pic_frame = -1;
+int mn_widescreen;                      /* the platform: widescreen is on */                  /* in play: the frame a full-screen picture came up on */
 static uint8_t *menu_wide_px, *pic_px;  /* the main menu's wide picture; the last other one */
 static int menu_wide_w;
 int mn_brand, mn_pad_menu, mn_scale_cur, mn_scale_max = 1, mn_music_kept;
@@ -281,6 +282,10 @@ void mn_pcx_loaded(const uint8_t *pname)
     if (h != 200 || w < 320 || w > 640) { free(px); return; }
     free(pic_px); pic_px = px;
     mn_wide_px = pic_px; mn_wide_w = w; mn_wide_active = 1;
+    /* the wide picture's middle replaces the game's own (Paul's touch-ups there, and the old
+       picture's edge lines, which the wide one moves out to its sides) */
+    if (mn_widescreen)
+        for (int y = 0; y < 200; y++) memcpy(MEM + 0xa0000 + y * 320, px + y * w + (w - 320) / 2, 320);
 }
 
 /* a picture placed on the screen (the instruction pages' pictures): liberty/over/<name>.pcx has

@@ -610,3 +610,22 @@ from the launch.
 - Paul (2026-11-29): the game is freeware (2008), so our modified art may ship with Liberty; the
   game's own data files still never go in the repo or bundles.
 - New harryport.ini files say mode = enhanced, and with no ini the mode is Enhanced.
+
+## Paul's controller / widescreen notes (2026-12-04)
+- Pause stuck (pad Back, also a quick P with Decaf): the tap latch held the release back until a
+  frame start, and m_pause waits (no frames) for the key to go up.  Now a held-back release is
+  let go after 8 timer ticks however the game is waiting (run_timers).
+- Pad, outside play: d-pad also sends the arrows, A also Enter, B / Back = Esc, X / Y / Start =
+  Enter (X was Space: in the intro Space only skips frame waits, so X "flipped through" the
+  screens instead of skipping).  In play: Back = Esc; Start = Game Options (new menus; original
+  menus: P); A = fire + 'Y', B = thrust + 'N' as before.  HH_KEYS "1000+n" = pad button n.
+  The Resume screen worked with the pad here (d-pad, A); Paul's case not reproduced.
+- Game Options in play: m_keys -> m_ingame_options (pad Start: m_options_request, or F3 = 3Dh;
+  only when m_options_hook is set = new menus): kept screen as F1 help, CONFIG2 (-> wordless),
+  BIOS keyboard, mn_options(..., ingame = 1): no Sound / Music / Turbo / Controls, no fades.
+  The request is cleared after g_screen(0) so a run-ahead prediction (which stops there) leaves
+  it for the real frame.
+- HUD off: the 200-row play area showed the game's 144 rows at the top (Harry high up); now
+  they sit view_dy = 28 rows down (less near the map's top), overlays shifted with them.
+- Wide pictures: with widescreen on, the wide picture's middle also replaces the game's own
+  picture (Paul's touch-ups; RESUME1/SAVE1's old edge lines showed at the 4:3 boundary).

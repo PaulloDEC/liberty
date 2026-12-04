@@ -14,6 +14,7 @@
 #include <stdio.h>
 #include <string.h>
 #include "mem.h"
+#include "units.h"
 #include "sys.h"
 #include "menus.h"
 #include "settings.h"
@@ -45,12 +46,15 @@ static const struct { const char *label; const char *values[6]; } opt[O_COUNT] =
     [O_TEXT]      = { "Text Screens", { "Show", "Skip" } },
     [O_AUDIO]     = { "Audio",        { "Original", "Enhanced" } },
 };
-static const struct { const char *name; int n; int ids[7]; } pages[] = {
+static const struct { const char *name; int n; int ids[7]; } all_pages[] = {
     { "Game",    6, { O_SOUND, O_MUSIC, O_TURBO, O_DECAF, O_BRAND, O_CONTROLS } },
     { "Display", 6, { O_SCREEN, O_WIDE, O_HUD, O_FILTER, O_SCALING, O_VSYNC } },
     { "Extras",  5, { O_FRAMERATE, O_RUNAHEAD, O_FADES, O_TEXT, O_AUDIO } },
 };
-#define NPAGES (int)(sizeof pages / sizeof pages[0])
+#define NPAGES (int)(sizeof all_pages / sizeof all_pages[0])
+/* the pages shown: all of them from the main menu; during play the sound card, music, turbo
+   and key settings are left out (the game took them up when it started) */
+static struct { const char *name; int n; int ids[7]; } pages[NPAGES];
 
 static uint8_t *cfg;            /* HARRY.CFG in the module's data */
 static int sb_ok;
@@ -207,14 +211,23 @@ static void step(int id, int d)
     }
 }
 
-void mn_options(uint8_t *cfg_, int sb_ok_, void (*controls)(void))
+void mn_options(uint8_t *cfg_, int sb_ok_, void (*controls)(void), int ingame)
 {
     cfg = cfg_; sb_ok = sb_ok_;
+    for (int p = 0; p < NPAGES; p++) {
+        pages[p].name = all_pages[p].name; pages[p].n = 0;
+        for (int i = 0; i < all_pages[p].n; i++) {
+            int id = all_pages[p].ids[i];
+            if (ingame && (id == O_SOUND || id == O_MUSIC || id == O_TURBO || id == O_CONTROLS)) continue;
+            pages[p].ids[pages[p].n++] = id;
+        }
+    }
     memset(changed, 0, sizeof changed);
     int page = 0, row = 0;
     mn_pad_menu = 1;
     draw(page, row);                    /* (the caller has loaded the picture with the screen off) */
-    fe_fade_out(); g_screen(1); fe_fade_in();
+    if (ingame) g_screen(1);
+    else { fe_fade_out(); g_screen(1); fe_fade_in(); }
     for (;;) {
         int k = tp_readkey(), ext = 0;
         if (k == 0) ext = tp_readkey();
@@ -226,7 +239,7 @@ void mn_options(uint8_t *cfg_, int sb_ok_, void (*controls)(void))
             page = (page + (ext == 0x49 || ext == 0x4b ? NPAGES - 1 : 1)) % NPAGES;
             if (row > pages[page].n || on_page) row = pages[page].n;
         }
-        else if (id == O_CONTROLS && (k == 13 || ext == 0x4d)) {
+        else if (id == O_CONTROLS && controls && (k == 13 || ext == 0x4d)) {
             mn_pad_menu = 0;
             controls();
             mn_pad_menu = 1;
@@ -238,5 +251,11 @@ void mn_options(uint8_t *cfg_, int sb_ok_, void (*controls)(void))
     }
     mn_pad_menu = 0;
     save();
-    fe_fade_out();
+    if (!ingame) fe_fade_out();
+}
+
+/* during play (m_ingame_options has the picture loaded, the screen off, the BIOS keyboard) */
+void mn_options_ingame(void)
+{
+    mn_options(LP(DSEG, U.cfg), 0, NULL, 1);
 }

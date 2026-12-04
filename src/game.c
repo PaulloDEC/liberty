@@ -902,7 +902,7 @@ static void ask_done(void)
 
 static void weapon_icon(void) { g_icon(weapon, 3, 0x93, 0); bgdelay = 6; }
 
-void m_help(void); void m_save_menu(void);
+void m_help(void); void m_save_menu(void); void m_ingame_options(void);
 
 /* s0000_37b2: in-game keys: F1 help, F2 save/load, PgUp/PgDn (or Up/Down + look key) look
  * up/down (DS:0002, +-20 px), F10 restart level, Ctrl+Alt+RShift+F12 debug coordinates, B+I+G
@@ -913,6 +913,8 @@ void m_keys(void)
     uint8_t up = 0, down = 0;
     if (keysnap(0x3b)) m_help();
     if (keysnap(0x3c)) m_save_menu();
+    if ((m_options_request || keysnap(0x3d)) && m_options_hook) m_ingame_options();   /* Enhanced */
+    m_options_request = 0;
     if (keysnap(0x49)) up = 1;
     if (in_up && B(0xac61)) up = 1;
     if (keysnap(0x51)) down = 1;
@@ -1489,6 +1491,28 @@ void m_help(void)
     while (keys_held != 0) tp_idle();
     while (keys_held == 0) tp_idle();
     while (keys_held != 0) tp_idle();
+    g_screen(0);
+    memcpy(LP(0xa000, 0), saved, 0xfa00);
+    map_palette();
+    g_screen(1);
+    B(0xf2d6) = 1;
+}
+
+/* Enhanced: Game Options during play (the pad's Start, or F3): like F1 help, the screen is kept
+ * and given back afterwards; the options pages run with the BIOS keyboard (as the save menu) */
+int m_options_request;
+void (*m_options_hook)(void);
+void m_ingame_options(void)
+{
+    static uint8_t saved[0xfa00];
+    B(0xf2d6) = 0;
+    memcpy(saved, LP(0xa000, 0), 0xfa00);
+    g_screen(0);                          /* (a run-ahead prediction stops here: the request stays) */
+    m_options_request = 0;
+    g_load_pcx(pstr_tmp(0x200, "config2.pcx", NULL));
+    kb_bios_on();
+    m_options_hook();
+    kb_bios_off(); B(0x054c) = 0;
     g_screen(0);
     memcpy(LP(0xa000, 0), saved, 0xfa00);
     map_palette();

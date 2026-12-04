@@ -176,7 +176,7 @@ void harry0_main(void)
     g_load_bigfont(pstr("harry1.jft"));
     if (mn_enabled) {                     /* Enhanced: the Game Options pages (options.c), faded */
         g_screen(0); g_load_pcx(pstr("config2.pcx"));
-        mn_options(&CFG(0), SB_FOUND, redefine);
+        mn_options(&CFG(0), SB_FOUND, redefine, 0);
         m_save_cfg();
         tp_halt(0);
     }
