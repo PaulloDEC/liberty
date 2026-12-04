@@ -17,6 +17,7 @@ void mn_main_menu(void);
 extern int mn_brand;                   /* 0 Alien Carnage, 1 Halloween Harry */
 extern int mn_pad_menu;                /* a menu is reading the pad as arrows / Enter / Esc */
 extern void (*mn_apply_hook)(void);
+extern int mn_capture, mn_captured;   /* options: 1 key / 2 button wanted; the code (-1 none yet, -2 cancelled) */
 extern int mn_scale_cur, mn_scale_max; /* the window's size multiple, the largest that fits */
 extern int mn_music_kept;              /* HARRY9's song plays on through Game Options */    /* the platform takes up changed settings */
 const char *mn_title(void);            /* the game's name for the branding */

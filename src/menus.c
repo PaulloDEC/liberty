@@ -26,6 +26,7 @@ int mn_pic_frame = -1;
 int mn_widescreen;                      /* the platform: widescreen is on */                  /* in play: the frame a full-screen picture came up on */
 static uint8_t *menu_wide_px, *pic_px;  /* the main menu's wide picture; the last other one */
 static int menu_wide_w;
+int mn_capture, mn_captured = -1;
 int mn_brand, mn_pad_menu, mn_scale_cur, mn_scale_max = 1, mn_music_kept;
 void (*mn_apply_hook)(void);
 

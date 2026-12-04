@@ -29,6 +29,7 @@
 #include "wide.h"
 #include "menus.h"
 #include "embedded.h"
+#include "controls.h"
 #include "decaf.h"
 #include "h5boot.h"
 #include "vf.h"
@@ -107,9 +108,19 @@ static void key_event_raw(int sc, int down);
 extern double t_start;
 static long tap_down_tick[0x200]; static uint8_t tap_pending[0x200], tap_down[0x200], tap_seen[0x200];
 static long frames, ticks_run;            /* ticks_run: timer ticks so far (each polls the keys) */
+static int pad_ev;                      /* key_event: from the pad (already logical codes) */
 static void key_event(int sc, int down)
 {
     if (!sc) return;
+    if (mn_capture && !pad_ev) {        /* Game Options wants a key (Esc: cancel) */
+        if (down) mn_captured = (sc & 0x7f) == 0x01 ? -2 : mn_capture == 1 ? (sc & 0x7f) : mn_captured;
+        return;
+    }
+    if (in_vkeys && m_game_running && !pad_ev) {   /* Enhanced: keys to the actions bound to them */
+        int lc = ctl_translate_key(sc, LP(DSEG, U.cfg));
+        if (!lc) return;
+        if (lc != (sc & 0x7f)) sc = lc;
+    }
     int k = sc & 0x1ff;
     if (down) { if (!tap_down[k]) { tap_down_tick[k] = ticks_run; tap_seen[k] = 0; } tap_down[k] = 1; tap_pending[k] = 0; }
     else {
@@ -148,6 +159,10 @@ static void bios_push(int ascii, int scan)
 static void pad_button(int b, int down)
 {
     int sc = 0;
+    if (mn_capture) {                   /* Game Options wants a button (or Back / Start: cancel) */
+        if (down) mn_captured = b == PB_BACK || b == PB_START ? -2 : mn_capture == 2 ? b : mn_captured;
+        return;
+    }
     if (mn_pad_menu) {                  /* a Liberty menu: the pad as arrows, Enter, Esc, PgUp/PgDn */
         static const int ext[15] = { [9] = 0x49, [10] = 0x51, [11] = 0x48, [12] = 0x50, [13] = 0x4b, [14] = 0x4d };
         if (!down) return;
@@ -157,6 +172,20 @@ static void pad_button(int b, int down)
         return;
     }
     int play = m_in_session, sc2 = 0;
+    if (play && in_vkeys) {             /* Enhanced play: the player's bindings (controls.c) */
+        int lc = 0;
+        switch (b) {
+        case PB_UP: lc = 0x60 + A_UP; break;        case PB_DOWN: lc = 0x60 + A_DOWN; break;
+        case PB_LEFT: lc = 0x60 + A_LEFT; break;    case PB_RIGHT: lc = 0x60 + A_RIGHT; break;
+        case PB_BACK: lc = 0x01; if (down) bios_push(27, 0x01); break;               /* Esc */
+        case PB_START: if (down && mn_enabled) m_options_request = 1; return;       /* Game Options */
+        default: { int a = ctl_pad_action(b); if (a >= 0) lc = ctl_logical(a); }
+        }
+        if (b == PB_A && down) bios_push('Y', 0x15);   /* (the game's Y/N questions) */
+        if (b == PB_B && down) bios_push('N', 0x31);
+        if (lc) { pad_ev = 1; key_event(lc, down); pad_ev = 0; }
+        return;
+    }
     switch (b) {
     case 11: sc = B(U.cfg + 0x2c); if (!play) sc2 = 0x148; break;     /* d-pad: the movement keys */
     case 12: sc = B(U.cfg + 0x2d); if (!play) sc2 = 0x150; break;     /* (and the arrows in the menus) */
@@ -188,9 +217,14 @@ static void pad_button(int b, int down)
     if (sc) key_event(sc > 0x80 ? sc : (sc == 0x48 || sc == 0x50 || sc == 0x4b || sc == 0x4d ? sc | 0x100 : sc), down);
 }
 
-static int axis_state[2];
+static int axis_state[6];
 static void pad_axis(int a, int v)
 {
+    if (a == 4 || a == 5) {             /* the triggers: buttons LT / RT */
+        int st = v > 16000;
+        if (st != axis_state[a]) { axis_state[a] = st; pad_button(a == 4 ? PB_LT : PB_RT, st); }
+        return;
+    }
     if (a > 1) return;
     int st = v < -16000 ? -1 : v > 16000 ? 1 : 0;
     if (st == axis_state[a]) return;
@@ -366,7 +400,7 @@ static void ws_update_width(void)
         if (ren) SDL_GetRendererOutputSize(ren, &ow, &oh);
         r = ow > 0 && oh > 0 ? (double)ow / oh : 16.0 / 9;
     }
-    int w = r > 0 ? (int)(200 * (aspect ? 1.2 : 1.0) * r) & ~1 : 320;
+    int w = r > 0 ? ((int)ceil(200 * (aspect ? 1.2 : 1.0) * r - 0.01) + 1) & ~1 : 320;   /* (rounded up to even: 16:9 = 428) */
     ws_w = w < 320 ? 320 : w > WS_MAXW ? WS_MAXW : w;
 }
 static SDL_Texture *tex_ws; static int tex_ws_w;
@@ -399,7 +433,7 @@ static void win_base(int *bw, int *bh)
         SDL_Rect ub = { 0, 0, 0, 0 };
         int have = SDL_GetDisplayUsableBounds(0, &ub) == 0 && ub.w > 0 && ub.h > 0;
         double r = ws_shape > 0 ? ws_shape : have ? (double)ub.w / ub.h : 16.0 / 9;
-        *bw = (int)(*bh * r); if (*bw < 320) *bw = 320;
+        *bw = ((int)ceil(*bh * r - 0.01) + 1) & ~1; if (*bw < 320) *bw = 320;
     }
 }
 /* Game Options changed a setting: take it up at once */
@@ -765,6 +799,7 @@ int main(int argc, char **argv)
     mn_embedded = liberty_embedded;
     mn_brand = hh_cfg.branding; vf_override_hook = mn_file_override;
     g_pcx_hook = mn_pcx_loaded; g_pcx_at_hook = mn_pcx_at; mn_apply_hook = apply_settings;
+    in_vkeys = hh_cfg.mode == HH_ENHANCED;          /* the player's bindings (controls.c) */
     mn_init(settings_new_menus());
     if (mn_enabled) m_options_hook = mn_options_ingame;   /* the pad's Start / F3 in play */
     m_fix_prompts = 1;                   /* (in both modes: the original's N never worked) */

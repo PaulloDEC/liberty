@@ -13,7 +13,8 @@ Options: --fullscreen, --scale N (window size), --nocorrect (square pixels inste
          --mission M --zone Z (start a level directly), --demo.
 Alt+Enter toggles fullscreen.  Game controllers are supported:
   in play   d-pad / stick move, A fire (Yes in questions), B thrust (No), X next weapon,
-            Y Enter, shoulders look up / down, Back = Esc (quit question), Start = Game Options
+            LB / RB look up / down, Back = Esc (quit question), Start = Game Options
+            (Game Options > Controller and > Keyboard change the buttons and keys, also during play)
   in menus  d-pad move, A / X / Y / Start choose, B / Back go back, shoulders turn pages
 In play, F3 opens Game Options from the keyboard; P still pauses.
 

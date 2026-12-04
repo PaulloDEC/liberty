@@ -9,6 +9,7 @@
 #define last_scan B(U.last_scan)
 
 void (*kb_emergency_exit_hook)(void);
+int in_vkeys;               /* Enhanced: the six keys come as 60h+ (controls.h) */
 
 /* s14b1_0021: INT 9 handler, fed one set-1 scancode at a time by the platform layer. */
 void kb_isr(uint8_t sc)
@@ -38,7 +39,7 @@ void in_poll(void)
         if (B(U.cfg + 1) == 1)
             for (int i = 0; i < 8; i++) B(U.inputs + i) = B(U.joyin + i);
         for (int i = 0; i < 6; i++) {                  /* L R U D fire thrust */
-            uint8_t code = B(U.cfg + 0x2a + i);
+            uint8_t code = in_vkeys ? (uint8_t)(0x60 + i) : B(U.cfg + 0x2a + i);
             B(U.inputs + i) = (B(U.inputs + i) != 0 || B(KEYSNAP + code) != 0) ? 1 : 0;
         }
         if (B(U.swap)) { uint8_t t = B(U.inputs + 4); B(U.inputs + 4) = B(U.inputs + 5); B(U.inputs + 5) = t; }

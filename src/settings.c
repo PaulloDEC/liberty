@@ -19,6 +19,7 @@
 #include <string.h>
 #include <ctype.h>
 #include "settings.h"
+#include "controls.h"
 #include "decaf.h"
 static int clampi(int v, int a, int b) { return v < a ? a : v > b ? b : v; }
 #include "files.h"
@@ -112,6 +113,7 @@ static void apply(const char *k, const char *v)
     else if (!strcmp(k, "hud")) hh_cfg.hud = !strcmp(v, "off") || !strcmp(v, "0") ? 0 : !strcmp(v, "overlay") ? 2 : 1;
     else if (!strcmp(k, "menus")) hh_cfg.menus = !strcmp(v, "new") ? 1 : !strcmp(v, "original") ? 0 : -1;
     else if (!strcmp(k, "branding")) hh_cfg.branding = !strcmp(v, "halloween");
+    else if (ctl_parse(k, v)) ;
     else if (!strcmp(k, "decaf")) decaf_on = atoi(v) != 0 || !strcmp(v, "on");
     else if (!strcmp(k, "decaf_run_speed")) decaf_cfg.run_speed = clampi(atoi(v), 1, 16);
     else if (!strcmp(k, "decaf_min_step")) decaf_cfg.min_step = clampi(atoi(v), 1, 16);

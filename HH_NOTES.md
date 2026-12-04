@@ -629,3 +629,22 @@ from the launch.
   they sit view_dy = 28 rows down (less near the map's top), overlays shifted with them.
 - Wide pictures: with widescreen on, the wide picture's middle also replaces the game's own
   picture (Paul's touch-ups; RESUME1/SAVE1's old edge lines showed at the 4:3 boundary).
+
+## Phase 4: key and controller bindings (2026-12-04)
+- Game Options page 1 = Sound, Music, Turbo, Branding, Keyboard, Controller (in play: the last
+  three); Decaf Mode moved to Extras (6 rows).  Keyboard / Controller open a plain black page
+  (options.c remap): the actions and their keys / buttons, Enter = capture (mn_capture: the
+  platform's key_event / pad_button hand the next key or button to mn_captured; Esc / Back /
+  Start cancel), a key or button already in use swaps, "Reset to Defaults"; saved to
+  harryport.ini (key_<action> = hex set-1 code, pad_<action> = a/b/x/y/lb/rb/lt/rt/...).
+- controls.c: actions Move Left/Right, Up, Down, Fire, Thrust (HARRY.CFG's six: default from
+  there), Next Weapon (Space), Look Up (PgUp), Look Down (PgDn).  Reserved keys: Esc, F1-F12,
+  P, T, M, R, J, 1-7.  Controller: d-pad/stick move, Back = Esc, Start = Game Options (fixed);
+  Fire..Look Down bindable to A B X Y LB RB LT RT and the stick clicks; triggers = pad buttons
+  15/16 from the axes.
+- How the game gets them (Enhanced, HARRY5 running: m_game_running): key_event translates
+  each key (7-bit) to a logical code: the six -> 60h..65h (in_poll reads those when in_vkeys),
+  the fixed actions -> their own codes; a key whose own code belongs to a moved action gives
+  nothing; others pass.  So no two actions ever share a code.  Pad buttons send logical codes
+  directly (pad_ev skips the translation).  Original mode: HARRY.CFG keys and the DOS layout.
+  Y / N for the game's questions stay on A / B (BIOS pushes).

@@ -22,8 +22,9 @@
 #include "gfx.h"
 #include "fe.h"
 #include "snd.h"
+#include "controls.h"
 
-enum { O_SOUND, O_MUSIC, O_TURBO, O_DECAF, O_BRAND, O_CONTROLS,
+enum { O_SOUND, O_MUSIC, O_TURBO, O_DECAF, O_BRAND, O_KEYS, O_PAD,
        O_SCREEN, O_WIDE, O_HUD, O_FILTER, O_SCALING, O_VSYNC,
        O_FRAMERATE, O_RUNAHEAD, O_FADES, O_TEXT, O_AUDIO, O_COUNT };
 
@@ -33,7 +34,8 @@ static const struct { const char *label; const char *values[6]; } opt[O_COUNT] =
     [O_TURBO]     = { "Turbo Mode",   { "Off", "On" } },
     [O_DECAF]     = { "Decaf Mode",   { "Off", "On" } },
     [O_BRAND]     = { "Branding",     { "Carnage", "Halloween" } },
-    [O_CONTROLS]  = { "Controls",     { "Redefine" } },
+    [O_KEYS]      = { "Keyboard",     { "Change" } },
+    [O_PAD]       = { "Controller",   { "Change" } },
     [O_SCREEN]    = { "Window",       { NULL } },            /* 1x .. Nx, Fullscreen (value_name) */
     [O_WIDE]      = { "Widescreen",   { "Off", "16:9", "16:10", "21:9", "Fill" } },
     [O_HUD]       = { "HUD",          { "Classic", "Off", "Overlay" } },
@@ -47,9 +49,9 @@ static const struct { const char *label; const char *values[6]; } opt[O_COUNT] =
     [O_AUDIO]     = { "Audio",        { "Original", "Enhanced" } },
 };
 static const struct { const char *name; int n; int ids[7]; } all_pages[] = {
-    { "Game",    6, { O_SOUND, O_MUSIC, O_TURBO, O_DECAF, O_BRAND, O_CONTROLS } },
+    { "Game",    6, { O_SOUND, O_MUSIC, O_TURBO, O_BRAND, O_KEYS, O_PAD } },
     { "Display", 6, { O_SCREEN, O_WIDE, O_HUD, O_FILTER, O_SCALING, O_VSYNC } },
-    { "Extras",  5, { O_FRAMERATE, O_RUNAHEAD, O_FADES, O_TEXT, O_AUDIO } },
+    { "Extras",  6, { O_DECAF, O_FRAMERATE, O_RUNAHEAD, O_FADES, O_TEXT, O_AUDIO } },
 };
 #define NPAGES (int)(sizeof all_pages / sizeof all_pages[0])
 /* the pages shown: all of them from the main menu; during play the sound card, music, turbo
@@ -211,14 +213,89 @@ static void step(int id, int d)
     }
 }
 
+static void options(uint8_t *cfg_, int sb_ok_, int ingame);
+
+/* ---- Keyboard / Controller: the bindings, on a plain black page ---- */
+static const uint8_t c_title[] = { 112, 119 };
+static void remap_draw(int pad, int row, int capture, const char *note)
+{
+    int first = pad ? A_FIRST_PAD : 0, n = A_COUNT - first;
+    for (int y = 0; y < 200; y++) memset(MEM + 0xa0000 + y * 320, 0, 320);
+    const char *t = pad ? "Controller" : "Keyboard";
+    mn_text(159 - mn_text_width(t) / 2, 18, t, c_title, 2);
+    int y0 = pad ? 48 : 36;
+    for (int i = 0; i <= n; i++) {
+        int sel = i == row, y = y0 + 12 * i;
+        if (i == n) { mn_label(LABEL_X, y + (pad ? 6 : 4), "Reset to Defaults", sel, 0); break; }
+        int a = first + i;
+        mn_label(LABEL_X, y, ctl_action_name(a), sel, 0);
+        const char *v = sel && capture ? "?"
+                      : pad ? ctl_pad_name(ctl_pad[a]) : ctl_key_name(ctl_key_of(a, cfg));
+        mn_text(VAL_R - mn_text_width(v), y, v, sel ? c_sel : c_val, 2);
+    }
+    if (pad) {                                  /* the fixed ones, for reference */
+        static const char *const fixed[3][2] = { { "Move", "D-pad / Stick" }, { "Game Options", "Start" }, { "Quit", "Back" } };
+        for (int i = 0; i < 3; i++) {
+            int y = 126 + 10 * i;
+            mn_text(LABEL_X, y, fixed[i][0], c_dim, 2);
+            mn_text(VAL_R - mn_text_width(fixed[i][1]), y, fixed[i][1], c_dim, 2);
+        }
+    }
+    if (capture) note = pad ? "Press a button" : "Press a key";
+    if (note) mn_text(159 - mn_text_width(note) / 2, 163, note, c_sel, 2);
+    const char *f = capture ? (pad ? "Back Cancel" : "Esc Cancel") : "Enter Change   Esc Back";
+    mn_text(159 - mn_text_width(f) / 2, 181, f, c_foot, 2);
+}
+
+static void remap(int pad)
+{
+    int first = pad ? A_FIRST_PAD : 0, n = A_COUNT - first, row = 0;
+    const char *note = NULL;
+    remap_draw(pad, row, 0, NULL);
+    for (;;) {
+        int k = tp_readkey(), ext = 0;
+        if (k == 0) ext = tp_readkey();
+        if (k == 27) break;
+        note = NULL;
+        if (ext == 0x48) row = row > 0 ? row - 1 : n;
+        else if (ext == 0x50) row = row < n ? row + 1 : 0;
+        else if (k == 13 || ext == 0x4d) {
+            if (row == n) { if (pad) ctl_reset_pad(); else ctl_reset_keys(); note = "Defaults restored"; }
+            else {
+                int a = first + row;
+                remap_draw(pad, row, 1, NULL);
+                mn_captured = -1; mn_capture = pad ? 2 : 1;
+                while (mn_captured == -1) tp_idle();
+                mn_capture = 0;
+                int c = mn_captured;
+                while (tp_keypressed()) tp_readkey();       /* (the key's own BIOS code) */
+                if (c == -2) note = NULL;                    /* cancelled */
+                else if (pad && !ctl_pad_bindable(c)) note = "That button is fixed";
+                else if (!pad && ctl_key_reserved(c)) note = "That key is reserved";
+                else if (pad) ctl_bind_pad(a, c);
+                else ctl_bind_key(a, c, cfg);
+            }
+        }
+        else continue;
+        remap_draw(pad, row, 0, note);
+    }
+    ctl_save();
+}
+
 void mn_options(uint8_t *cfg_, int sb_ok_, void (*controls)(void), int ingame)
+{
+    (void)controls;
+    options(cfg_, sb_ok_, ingame);
+}
+
+static void options(uint8_t *cfg_, int sb_ok_, int ingame)
 {
     cfg = cfg_; sb_ok = sb_ok_;
     for (int p = 0; p < NPAGES; p++) {
         pages[p].name = all_pages[p].name; pages[p].n = 0;
         for (int i = 0; i < all_pages[p].n; i++) {
             int id = all_pages[p].ids[i];
-            if (ingame && (id == O_SOUND || id == O_MUSIC || id == O_TURBO || id == O_CONTROLS)) continue;
+            if (ingame && (id == O_SOUND || id == O_MUSIC || id == O_TURBO)) continue;
             pages[p].ids[pages[p].n++] = id;
         }
     }
@@ -239,10 +316,10 @@ void mn_options(uint8_t *cfg_, int sb_ok_, void (*controls)(void), int ingame)
             page = (page + (ext == 0x49 || ext == 0x4b ? NPAGES - 1 : 1)) % NPAGES;
             if (row > pages[page].n || on_page) row = pages[page].n;
         }
-        else if (id == O_CONTROLS && controls && (k == 13 || ext == 0x4d)) {
-            mn_pad_menu = 0;
-            controls();
-            mn_pad_menu = 1;
+        else if ((id == O_KEYS || id == O_PAD) && (k == 13 || ext == 0x4d)) {
+            remap(id == O_PAD);
+            for (int y = 0; y < 200; y++) memset(MEM + 0xa0000 + y * 320, 0, 320);
+            mn_blit_pic("config_blank.pcx", 0, 66);
         }
         else if (id >= 0 && (ext == 0x4d || k == 13)) step(id, 1);
         else if (id >= 0 && ext == 0x4b) step(id, -1);

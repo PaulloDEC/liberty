@@ -1697,8 +1697,10 @@ void e_engine_init(void)
 }
 
 /* s0000_45aa: HARRY5 main program */
+int m_game_running;                       /* HARRY5 is the program running (cleared by mod_exec) */
 void m_main(void)
 {
+    m_game_running = 1;
     set_bank("harry.-0");                                   /* s14dc_052d */
     m_load_cfg();                                           /* s149c_013f */
     W(0x0fe8) = W(0xf71e);                                  /* s148a_00a7: SB ports */
