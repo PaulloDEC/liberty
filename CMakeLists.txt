@@ -11,7 +11,10 @@ add_custom_command(OUTPUT ${EMBED_C}
   COMMAND ${CMAKE_COMMAND} -DDIR=${CMAKE_SOURCE_DIR}/assets/liberty -DOUT=${EMBED_C} -P ${CMAKE_SOURCE_DIR}/embed.cmake
   DEPENDS ${LIBERTY_ASSETS} ${CMAKE_SOURCE_DIR}/embed.cmake
   COMMENT "Building Liberty's art into the executable")
-add_executable(liberty ${GAME_SRC} ${EMBED_C})
+if(WIN32)
+  set(LIBERTY_RC ${CMAKE_SOURCE_DIR}/liberty.rc)
+endif()
+add_executable(liberty ${GAME_SRC} ${EMBED_C} ${LIBERTY_RC})
 target_include_directories(liberty PRIVATE ${CMAKE_SOURCE_DIR}/src)
 if (TARGET SDL2::SDL2)
   target_link_libraries(liberty PRIVATE SDL2::SDL2 $<TARGET_NAME_IF_EXISTS:SDL2::SDL2main>)

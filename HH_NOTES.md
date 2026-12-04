@@ -648,3 +648,12 @@ from the launch.
   nothing; others pass.  So no two actions ever share a code.  Pad buttons send logical codes
   directly (pad_ev skips the translation).  Original mode: HARRY.CFG keys and the DOS layout.
   Y / N for the game's questions stay on A / B (BIOS pushes).
+
+## Fixes after Paul's Phase 4 test (2026-12-04)
+- Move Left stuck in play: the virtual codes started at 60h, and 60h's release (60h|80h = E0h) is
+  the extended-key prefix, which kb_isr ignores.  Now CTL_VBASE = 70h (releases F0h..F5h).
+- Episode select stuck on Mission 1: the front-end programs share in_poll, which read the
+  virtual codes there too (and found HARRY11's data at KEYS+60h): in_poll uses them only while
+  HARRY5 runs (m_game_running).
+- Icon (Paul's 16x16): assets/icon/liberty.png -> liberty.ico (16..256, nearest) for the Windows
+  exe (liberty.rc, WIN32 builds) and assets/liberty/icon32.rgba (embedded) for the title bar.

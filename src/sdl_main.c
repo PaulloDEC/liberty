@@ -175,8 +175,8 @@ static void pad_button(int b, int down)
     if (play && in_vkeys) {             /* Enhanced play: the player's bindings (controls.c) */
         int lc = 0;
         switch (b) {
-        case PB_UP: lc = 0x60 + A_UP; break;        case PB_DOWN: lc = 0x60 + A_DOWN; break;
-        case PB_LEFT: lc = 0x60 + A_LEFT; break;    case PB_RIGHT: lc = 0x60 + A_RIGHT; break;
+        case PB_UP: lc = CTL_VBASE + A_UP; break;        case PB_DOWN: lc = CTL_VBASE + A_DOWN; break;
+        case PB_LEFT: lc = CTL_VBASE + A_LEFT; break;    case PB_RIGHT: lc = CTL_VBASE + A_RIGHT; break;
         case PB_BACK: lc = 0x01; if (down) bios_push(27, 0x01); break;               /* Esc */
         case PB_START: if (down && mn_enabled) m_options_request = 1; return;       /* Game Options */
         default: { int a = ctl_pad_action(b); if (a >= 0) lc = ctl_logical(a); }
@@ -839,6 +839,11 @@ int main(int argc, char **argv)
     win = SDL_CreateWindow(mn_title(), SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED, base_w * scale,
                            base_h * scale, SDL_WINDOW_RESIZABLE | SDL_WINDOW_ALLOW_HIGHDPI | (fullscreen ? SDL_WINDOW_FULLSCREEN_DESKTOP : 0));
     if (win) SDL_SetWindowMinimumSize(win, 320, base_h);
+    for (const struct lib_file *e = liberty_embedded; win && e->name; e++)      /* the title bar icon */
+        if (!strcmp(e->name, "icon32.rgba") && e->size == 32 * 32 * 4) {
+            SDL_Surface *ic = SDL_CreateRGBSurfaceWithFormatFrom((void *)e->data, 32, 32, 32, 128, SDL_PIXELFORMAT_RGBA32);
+            if (ic) { SDL_SetWindowIcon(win, ic); SDL_FreeSurface(ic); }
+        }
     ren = win ? SDL_CreateRenderer(win, -1, SDL_RENDERER_ACCELERATED | SDL_RENDERER_TARGETTEXTURE | (hh_cfg.vsync ? SDL_RENDERER_PRESENTVSYNC : 0)) : NULL;
     if (!ren && win) ren = SDL_CreateRenderer(win, -1, 0);
     if (ren) {

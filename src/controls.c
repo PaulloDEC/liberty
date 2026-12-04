@@ -65,7 +65,7 @@ int ctl_key_of(int a, const uint8_t *cfg)
     if (a < 6 && cfg) return cfg[0x2a + a] & 0x7f;
     return -1;
 }
-int ctl_logical(int a) { return a < 6 ? 0x60 + a : fixed_code[a]; }
+int ctl_logical(int a) { return a < 6 ? CTL_VBASE + a : fixed_code[a]; }
 
 int ctl_translate_key(int sc, const uint8_t *cfg)
 {

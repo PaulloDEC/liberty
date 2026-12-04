@@ -2,7 +2,7 @@
  *
  * The DOS game reads its six movement / fire / thrust keys from HARRY.CFG and has the others
  * fixed (Space next weapon, PgUp / PgDn look).  In Enhanced the game's keyboard handler is fed
- * "logical" codes instead of the keys pressed: the six get codes no keyboard sends (60h..65h,
+ * "logical" codes instead of the keys pressed: the six get codes no keyboard sends (70h..75h,
  * which in_poll reads when in_vkeys is set), the fixed ones their own codes; a key bound to an
  * action sends that action's code, a key whose own code belongs to a moved action sends nothing,
  * anything else passes through.  So any key can do anything without two actions sharing a code.
@@ -11,6 +11,9 @@
 #define CONTROLS_H
 #include <stdint.h>
 
+/* the six's codes: 70h.. (not 60h: 60h's release, E0h, is the keyboard's extended-key prefix
+   and was dropped, leaving Move Left held) */
+#define CTL_VBASE 0x70
 enum { A_LEFT, A_RIGHT, A_UP, A_DOWN, A_FIRE, A_THRUST, A_WEAPON, A_LOOKUP, A_LOOKDOWN, A_COUNT };
 #define A_FIRST_PAD A_FIRE                 /* the controller binds fire onwards (d-pad / stick move) */
 
