@@ -74,8 +74,12 @@ emulator harness; `port/tests/run_e2e.sh` runs the long end-to-end checks.
 and animations as PNG (indexed, with the game's palettes).  `--sprite-palettes` draws the sprites
 once per mission palette; `--raw` also unpacks every file in the banks.
 
-## Liberty's own art (new menus)
-The new menus need art made from the game's pictures, so it is not part of the source: put the
-PNGs (font_sheet.png + font.json, main_menu.png, main_menu_wide.png) in a folder and run
-`python tools/liberty_assets.py <that folder> <game folder>`; it writes <game folder>/liberty/.
-Without that folder the menus are the original pictures.
+## Liberty's own art (new menus, widescreen pictures, branding)
+Built into the executable: `assets/liberty/` holds the finished files (the menu font, the main
+menu, both brands' pictures, the widened screens, the instruction pages' see-through pictures)
+and the build turns them into C data (`embed.cmake`, at build time; nothing to install).  A
+`liberty/` folder beside the game, if there is one, is read first, so art can be tried without
+rebuilding.  `assets/art/` holds Paul's source art.  To remake the files after editing it:
+`python tools/liberty_assets.py assets/art <game folder>` (it needs the game's own files for the
+originals' palettes and the font layout), then copy <game folder>/liberty/ over assets/liberty/
+and rebuild.

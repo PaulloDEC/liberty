@@ -23,14 +23,14 @@
 static int clampi(int v, int a, int b) { return v < a ? a : v > b ? b : v; }
 #include "files.h"
 
-hh_settings hh_cfg = { HH_ORIGINAL, -1, 0, 0, 1, HH_SHARP, 0, 1, -1, -1, -1, -1, -1, 1, -1, 0 };
+hh_settings hh_cfg = { HH_ENHANCED, -1, 0, 0, 1, HH_SHARP, 0, 1, -1, -1, -1, -1, -1, 1, -1, 0 };
 
 static const char *FILE_NAME = "harryport.ini";
 static const char *DEFAULT_TEXT =
     "# Halloween Harry / Alien Carnage port settings (HARRY.CFG keeps the game's own setup)\n"
     "#\n"
     "# mode: original = the DOS game exactly; enhanced = the port's improvements\n"
-    "mode = original\n"
+    "mode = enhanced\n"
     "# audio: original = the Sound Blaster's own 8-bit mixing; enhanced = mixed at full quality;\n"
     "#        auto = follow mode\n"
     "audio = auto\n"

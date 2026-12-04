@@ -28,6 +28,7 @@
 #include "runahead.h"
 #include "wide.h"
 #include "menus.h"
+#include "embedded.h"
 #include "decaf.h"
 #include "h5boot.h"
 #include "vf.h"
@@ -737,6 +738,7 @@ int main(int argc, char **argv)
     ip_enabled = settings_high_fps(); ip_init();
     ra_enabled = settings_runahead(); ra_init();
     ws_shape = settings_widescreen(); ws_hud = hh_cfg.hud;
+    mn_embedded = liberty_embedded;
     mn_brand = hh_cfg.branding; vf_override_hook = mn_file_override;
     g_pcx_hook = mn_pcx_loaded; g_pcx_at_hook = mn_pcx_at; mn_apply_hook = apply_settings;
     mn_init(settings_new_menus());

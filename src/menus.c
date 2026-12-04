@@ -16,6 +16,7 @@
 #include "mem.h"
 #include "files.h"
 #include "menus.h"
+#include "embedded.h"
 
 int mn_enabled;
 int mn_wide_active;                     /* a picture with a wide version is on screen */
@@ -43,10 +44,22 @@ static FILE *lib_open(const char *name)
     return f;
 }
 
+const struct lib_file *mn_embedded;      /* the built-in copies (the platform sets it) */
+
 static uint8_t *read_all(const char *name, long *n)
 {
     FILE *f = lib_open(name);
-    if (!f) return NULL;
+    if (!f) {                            /* not in a liberty/ folder: the built-in copy */
+        for (const struct lib_file *e = mn_embedded; e && e->name; e++) {
+            const char *a = e->name, *b = name;
+            while (*a && (*a == (*b >= 'A' && *b <= 'Z' ? *b + 32 : *b))) { a++; b++; }
+            if (*a || *b) continue;
+            uint8_t *d = malloc(e->size ? e->size : 1);
+            if (d) { memcpy(d, e->data, e->size); *n = (long)e->size; }
+            return d;
+        }
+        return NULL;
+    }
     fseek(f, 0, SEEK_END); *n = ftell(f); fseek(f, 0, SEEK_SET);
     uint8_t *d = malloc(*n > 0 ? (size_t)*n : 1);
     if (d && fread(d, 1, (size_t)*n, f) != (size_t)*n) { free(d); d = NULL; }

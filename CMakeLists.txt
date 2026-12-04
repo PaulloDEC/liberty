@@ -4,7 +4,15 @@ set(CMAKE_C_STANDARD 99)
 find_package(SDL2 REQUIRED)
 file(GLOB GAME_SRC src/*.c)
 list(FILTER GAME_SRC EXCLUDE REGEX ".*/testsupport\\.c$")
-add_executable(liberty ${GAME_SRC})
+# Liberty's own art, built in (a liberty/ folder beside the game still takes precedence)
+file(GLOB_RECURSE LIBERTY_ASSETS CONFIGURE_DEPENDS ${CMAKE_SOURCE_DIR}/assets/liberty/*)
+set(EMBED_C ${CMAKE_BINARY_DIR}/liberty_embedded.c)
+add_custom_command(OUTPUT ${EMBED_C}
+  COMMAND ${CMAKE_COMMAND} -DDIR=${CMAKE_SOURCE_DIR}/assets/liberty -DOUT=${EMBED_C} -P ${CMAKE_SOURCE_DIR}/embed.cmake
+  DEPENDS ${LIBERTY_ASSETS} ${CMAKE_SOURCE_DIR}/embed.cmake
+  COMMENT "Building Liberty's art into the executable")
+add_executable(liberty ${GAME_SRC} ${EMBED_C})
+target_include_directories(liberty PRIVATE ${CMAKE_SOURCE_DIR}/src)
 if (TARGET SDL2::SDL2)
   target_link_libraries(liberty PRIVATE SDL2::SDL2 $<TARGET_NAME_IF_EXISTS:SDL2::SDL2main>)
 else()

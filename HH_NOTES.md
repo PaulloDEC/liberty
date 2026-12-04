@@ -599,3 +599,14 @@ from the launch.
   script loads them); RESUME1/SAVE1 _blank (for real text later); over/helpscr (F1 help replaces
   the whole screen, so see-through parts would look the same).  HH_PICDBG=1 prints each
   full-screen picture and whether a wide version was found.
+
+## Liberty's art built in; Enhanced by default (2026-12-04)
+- assets/liberty/ (the liberty_assets.py output: 39 files, ~950 KB) is built into the exe:
+  embed.cmake (run by a CMake custom command, re-run when a file changes) writes
+  build/liberty_embedded.c, a table of struct lib_file { name, data, size } (embedded.h); the
+  platform sets mn_embedded = liberty_embedded and menus.c read_all() falls back to it when
+  <game>/liberty/<name> is absent (names lower case, '/' separated).  The test library (no
+  sdl_*.c) never references the table.  assets/art/ = Paul's source package.
+- Paul (2026-11-29): the game is freeware (2008), so our modified art may ship with Liberty; the
+  game's own data files still never go in the repo or bundles.
+- New harryport.ini files say mode = enhanced, and with no ini the mode is Enhanced.

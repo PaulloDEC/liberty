@@ -2,6 +2,8 @@
 #define MENUS_H
 #include <stdint.h>
 /* Enhanced menus with real text (menus.c) */
+struct lib_file;
+extern const struct lib_file *mn_embedded;   /* the built-in art (NULL: only a liberty/ folder) */
 extern int mn_enabled, mn_wide_active, mn_wide_w;
 extern uint8_t *mn_wide_px;
 extern int mn_pic_frame;               /* in play: the frame a full-screen picture came up on */
