@@ -170,9 +170,9 @@ static void save(void)                          /* the changed port settings int
 
 /* ---- drawing ---- */
 #define ROW_Y(i)  (72 + 12 * (i))               /* the font's cell top (capitals from +2) */
-#define LABEL_X   82
-#define RIGHT     236                           /* the right arrow's right edge */
-#define VAL_R     (RIGHT - 6 - 4)               /* the values' right edge */
+#define LABEL_X   76
+#define RIGHT     243                           /* the right arrow's right edge */
+#define VAL_R     (RIGHT - mn_text_width(">") - 4)   /* the values' right edge */
 static const uint8_t c_val[] = { 68, 75 }, c_sel[] = { 96, 102 }, c_dim[] = { 72, 77 }, c_foot[] = { 89, 93 };
 
 static void draw(int page, int row)

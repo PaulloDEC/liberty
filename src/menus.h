@@ -4,6 +4,9 @@
 /* Enhanced menus with real text (menus.c) */
 extern int mn_enabled, mn_wide_active, mn_wide_w;
 extern uint8_t *mn_wide_px;
+extern int mn_pic_frame;               /* in play: the frame a full-screen picture came up on */
+void mn_pcx_loaded(const uint8_t *pname);              /* g_pcx_hook */
+int mn_pcx_at(const uint8_t *pname, uint16_t x, uint16_t y);   /* g_pcx_at_hook */
 void mn_init(int enhanced);            /* after the game folder is known */
 int mn_text_width(const char *s);
 void mn_text(int x, int y, const char *s, const uint8_t *col, int ncol);

@@ -444,7 +444,8 @@ static void present(void)
     /* Enhanced widescreen / HUD off: the canvas replaces the screen while the play loop runs */
     int wide = 0;
     ws_update_width();
-    if (ws_enabled() && m_in_session && !screen_off && ip_kcur.valid && W(0x054a) == ip_kcur.frame) {
+    if (ws_enabled() && m_in_session && !screen_off && ip_kcur.valid && W(0x054a) == ip_kcur.frame
+        && mn_pic_frame != W(0x054a)) {              /* (not while a full-screen picture is up) */
         static uint32_t wpx[WS_MAXW * 200];
         const uint8_t *canvas = NULL;
         if (ahead && ra_ws_w == ws_w && ra_ws_hud == ws_hud) {
@@ -736,7 +737,8 @@ int main(int argc, char **argv)
     ip_enabled = settings_high_fps(); ip_init();
     ra_enabled = settings_runahead(); ra_init();
     ws_shape = settings_widescreen(); ws_hud = hh_cfg.hud;
-    mn_brand = hh_cfg.branding; vf_override_hook = mn_file_override; mn_apply_hook = apply_settings;
+    mn_brand = hh_cfg.branding; vf_override_hook = mn_file_override;
+    g_pcx_hook = mn_pcx_loaded; g_pcx_at_hook = mn_pcx_at; mn_apply_hook = apply_settings;
     mn_init(settings_new_menus());
     m_fix_prompts = 1;                   /* (in both modes: the original's N never worked) */
     g_screen_hook = screen_hook;

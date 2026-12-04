@@ -18,13 +18,19 @@
 #include "menus.h"
 
 int mn_enabled;
-int mn_wide_active;                     /* the main menu is on screen: present may widen it */
+int mn_wide_active;                     /* a picture with a wide version is on screen */
 int mn_wide_w;
-uint8_t *mn_wide_px;                    /* mn_wide_w x 200 */
+uint8_t *mn_wide_px;                    /* mn_wide_w x 200: the main menu's or pic_px */
+int mn_pic_frame = -1;                  /* in play: the frame a full-screen picture came up on */
+static uint8_t *menu_wide_px, *pic_px;  /* the main menu's wide picture; the last other one */
+static int menu_wide_w;
 int mn_brand, mn_pad_menu, mn_scale_cur, mn_scale_max = 1, mn_music_kept;
 void (*mn_apply_hook)(void);
 
-static struct { int w, h; uint8_t *px; } glyph[128];
+static struct { int w, h; uint8_t *px; } glyph[256];
+/* menufont.jft is the game's HARRY1.JFT (Paul's arrows): its capitals start 4 rows down; text
+   positions here are the cell top 2 rows above the capitals, so glyph rows are drawn 2 higher */
+#define FONT_TOP 2
 static int font_ok;     /* (loaded whenever the files are there, also in Original mode, for notes) */
 static uint8_t *menu_px;                /* 320x200 */
 
@@ -77,7 +83,7 @@ void mn_init(int enhanced)
     long n; uint8_t *d = read_all("menufont.jft", &n);
     if (d) {
         long p = 0;
-        for (int c = 0; c < 128 && p + 4 <= n; c++) {
+        for (int c = 0; c < 256 && p + 4 <= n; c++) {
             int w = d[p] | d[p + 1] << 8, h = d[p + 2] | d[p + 3] << 8; p += 4;
             if ((long)w * h > n - p) break;
             glyph[c].w = w; glyph[c].h = h; glyph[c].px = malloc((size_t)w * h + 1);
@@ -90,18 +96,18 @@ void mn_init(int enhanced)
     int w, h;
     menu_px = load_pcx("mainmenu.pcx", &w, &h);
     if (menu_px && (w != 320 || h != 200)) { free(menu_px); menu_px = NULL; }
-    mn_wide_px = load_pcx("mainmenw.pcx", &w, &h);
-    if (mn_wide_px && (h != 200 || w < 320 || w > 640)) { free(mn_wide_px); mn_wide_px = NULL; }
-    if (mn_wide_px) mn_wide_w = w;
+    menu_wide_px = load_pcx("mainmenw.pcx", &w, &h);
+    if (menu_wide_px && (h != 200 || w < 320 || w > 640)) { free(menu_wide_px); menu_wide_px = NULL; }
+    if (menu_wide_px) menu_wide_w = w;
     mn_enabled = enhanced && font_ok && menu_px;
-    if (!mn_enabled && (font_ok || menu_px || mn_wide_px))
+    if (!mn_enabled && (font_ok || menu_px || menu_wide_px))
         fprintf(stderr, "liberty/: menu art incomplete (needs menufont.jft and mainmenu.pcx)\n");
 }
 
 int mn_text_width(const char *s)
 {
     int w = 0;
-    for (; *s; s++) { unsigned c = (unsigned char)*s & 0x7f; w += glyph[c].w + 1; }
+    for (; *s; s++) { unsigned c = (unsigned char)*s & 0xff; w += glyph[c].w + 1; }
     return w ? w - 1 : 0;
 }
 
@@ -110,11 +116,11 @@ int mn_text_width(const char *s)
 void mn_text(int x, int y, const char *s, const uint8_t *col, int ncol)
 {
     for (; *s; s++) {
-        unsigned c = (unsigned char)*s & 0x7f;
+        unsigned c = (unsigned char)*s & 0xff;
         for (int r = 0; r < glyph[c].h; r++)
             for (int k = 0; k < glyph[c].w; k++) {
                 uint8_t v = glyph[c].px[r * glyph[c].w + k];
-                int px = x + k, py = y + r;
+                int px = x + k, py = y + r - FONT_TOP;
                 if (!v || px < 0 || py < 0 || px >= 320 || py >= 200) continue;
                 MEM[0xa0000 + py * 320 + px] = col[v - 1 < ncol ? v - 1 : ncol - 1];
             }
@@ -132,7 +138,8 @@ void mn_main_menu(void)
     memcpy(MEM + 0xa0000, menu_px, 320 * 200);
     for (int i = 0; i < 7; i++)
         mn_text(120, 43 + 15 * i, items[i], i == 5 ? yellow : white, 2);
-    mn_wide_active = mn_wide_px != NULL;
+    mn_wide_px = menu_wide_px; mn_wide_w = menu_wide_w;
+    mn_wide_active = menu_wide_px != NULL;
 }
 
 /* text into a 32-bit picture (the platform's on-screen notes); 0 if there is no font */
@@ -140,11 +147,11 @@ int mn_text_rgb(uint32_t *buf, int bw, int bh, int x, int y, const char *s, uint
 {
     if (!font_ok) return 0;
     for (; *s; s++) {
-        unsigned c = (unsigned char)*s & 0x7f;
+        unsigned c = (unsigned char)*s & 0xff;
         for (int r = 0; r < glyph[c].h; r++)
             for (int k = 0; k < glyph[c].w; k++) {
                 uint8_t v = glyph[c].px[r * glyph[c].w + k];
-                int px = x + k, py = y + r;
+                int px = x + k, py = y + r - FONT_TOP;
                 if (!v || px < 0 || py < 0 || px >= bw || py >= bh) continue;
                 buf[py * bw + px] = v == 1 ? body : edge;
             }
@@ -202,7 +209,7 @@ void mn_label(int x, int y, const char *s, int sel, int dim)
     char first[2] = { s[0], 0 };
     if (!s[0]) return;
     mn_text(x, y, first, dim ? c_dim : sel ? c_sel_first : c_first, 2);
-    mn_text(x + glyph[(unsigned char)s[0] & 0x7f].w + 1, y, s + 1, dim ? c_dim : sel ? c_sel : c_text, 2);
+    mn_text(x + glyph[(unsigned char)s[0] & 0xff].w + 1, y, s + 1, dim ? c_dim : sel ? c_sel : c_text, 2);
 }
 
 /* the difficulty screen's words, over the wordless DL picture (at the original's places: the
@@ -225,4 +232,66 @@ void mn_difficulty_note(int sel)
     for (int y = 138; y < 160; y++) memset(MEM + 0xa0000 + y * 320, 0, 320);
     if (sel < 0 || sel > 2 || !note[sel][0]) return;
     mn_text(160 - mn_text_width(note[sel]) / 2, 140, note[sel], c_text, 2);
+}
+
+/* ---- widescreen pictures ----
+ * Every full-screen picture the game loads (g_load_pcx) may have a wide version made from
+ * Paul's art: liberty/wide/<name>.pcx, or <brand>/<name>_wide.pcx for the branded ones, the
+ * original in the middle with the same colour numbers; present draws it round the 320-wide
+ * screen.  In play (the save screen, F1 help) the picture also stops the widened play view until
+ * the next frame of play. */
+static void pic_name(const uint8_t *pname, char *out, int n)
+{
+    int len = pname[0] < n - 1 ? pname[0] : n - 1;
+    for (int i = 0; i < len; i++) { char c = (char)pname[1 + i]; out[i] = c >= 'A' && c <= 'Z' ? (char)(c + 32) : c; }
+    out[len] = 0;
+}
+
+void mn_pcx_loaded(const uint8_t *pname)
+{
+    extern int m_in_session;
+    char nm[32], path[64], stem[32];
+    pic_name(pname, nm, sizeof nm);
+    mn_pic_frame = m_in_session ? W(0x054a) : -1;
+    mn_wide_active = 0;
+    if (!mn_enabled) return;
+    snprintf(stem, sizeof stem, "%s", nm);
+    char *dot = strrchr(stem, '.');
+    if (dot && !strcmp(dot, ".pcx")) *dot = 0;
+    if (!strcmp(stem, "alien-6") || !strcmp(stem, "alien-8"))
+        snprintf(path, sizeof path, "%s/%s_wide.pcx", mn_brand ? "halloween" : "carnage", stem);
+    else snprintf(path, sizeof path, "wide/%s.pcx", stem);
+    int w, h;
+    uint8_t *px = load_pcx(path, &w, &h);
+    if (getenv("HH_PICDBG")) fprintf(stderr, "picture %s: %s %s\n", nm, path, px ? "wide" : "-");
+    if (!px) return;
+    if (h != 200 || w < 320 || w > 640) { free(px); return; }
+    free(pic_px); pic_px = px;
+    mn_wide_px = pic_px; mn_wide_w = w; mn_wide_active = 1;
+}
+
+/* a picture placed on the screen (the instruction pages' pictures): liberty/over/<name>.pcx has
+ * see-through parts (colour number in header byte 64) */
+int mn_pcx_at(const uint8_t *pname, uint16_t x, uint16_t y)
+{
+    char nm[32], path[64];
+    if (!mn_enabled) return 0;
+    pic_name(pname, nm, sizeof nm);
+    char *dot = strrchr(nm, '.'); if (dot) *dot = 0;
+    snprintf(path, sizeof path, "over/%s.pcx", nm);
+    long n; uint8_t *d = read_all(path, &n);
+    if (!d) return 0;
+    int key = n > 64 ? d[64] : 0;
+    free(d);
+    int w, h;
+    uint8_t *px = load_pcx(path, &w, &h);
+    if (!px) return 0;
+    for (int r = 0; r < h; r++)
+        for (int k = 0; k < w; k++) {
+            uint8_t v = px[r * w + k];
+            int sx = x + k, sy = y + r;
+            if (v != key && sx < 320 && sy < 200) MEM[0xa0000 + sy * 320 + sx] = v;
+        }
+    free(px);
+    return 1;
 }

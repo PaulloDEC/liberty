@@ -392,8 +392,12 @@ void g_pcx_palette_now(void)
 
 /* s10f8_03c5: load a 320x200 PCX from the current bank straight into VRAM (cleared first); its
  * palette (6-bit) goes to DS:F308 and the working palettes DS:BD96 / DS:C096. */
+void (*g_pcx_hook)(const uint8_t *pname);
+int (*g_pcx_at_hook)(const uint8_t *pname, uint16_t x, uint16_t y);
+
 void g_load_pcx(uint32_t pname)
 {
+    uint8_t name[64]; memcpy(name, FP(pname), sizeof name);    /* (the string's buffer is reused) */
     g_vga_bank(0);
     memset(LP(0xa000, 0), 0, 0xfa00);
     g_vga_page(0);
@@ -430,6 +434,7 @@ void g_load_pcx(uint32_t pname)
     }
 #undef NEXT
     vf_close();
+    if (g_pcx_hook) g_pcx_hook(name);
 }
 
 /* HARRY3 / HARRY14 s0217_02ff: the same PCX decoding into a 320-wide buffer (not cleared);
@@ -473,6 +478,7 @@ void g_load_pcx_to(uint32_t pname, uint32_t dst)
  * 0..Ymax, columns 0..Xmax inclusive, from the header's Xmax / Ymax */
 void g_draw_pcx_at(uint32_t pname, uint16_t x, uint16_t y)
 {
+    if (g_pcx_at_hook && g_pcx_at_hook(FP(pname), x, y)) return;
     vf_open(pname);
     vf_seek(8);
     vf_read(SCRATCH(0), 2); uint16_t xmax = *(uint16_t *)FP(SCRATCH(0));

@@ -16,6 +16,10 @@ void g_vfill(uint16_t x1, uint16_t y1, uint16_t x2, uint16_t y2, uint8_t c);
 void g_text(uint16_t x, uint16_t y, uint32_t str, uint8_t mode);
 void g_icon(uint16_t icon, uint16_t x, uint16_t y, uint8_t masked);
 extern void (*g_vsync_hook)(void);
+/* Enhanced: a full-screen picture has just been loaded (its name, a Pascal string); a picture
+   placed at (x, y) may be drawn by the port instead (non-zero: done) */
+extern void (*g_pcx_hook)(const uint8_t *pname);
+extern int (*g_pcx_at_hook)(const uint8_t *pname, uint16_t x, uint16_t y);
 extern void (*g_dac_hook)(uint8_t first, uint16_t count, const uint8_t *rgb);
 void g_vga_bank(uint8_t bank); void g_vga_page(uint8_t page);
 extern uint16_t g_crtc_start; void g_set_start(uint16_t a);

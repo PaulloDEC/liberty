@@ -568,3 +568,34 @@ from the launch.
 - Widescreen at 21:9 showed black left of the backdrop near a level's left end (the quarter-speed
   layer is narrower than such views reach): with g_layer_bounds the backdrop now repeats
   sideways (gfx.c).  Captured 16:9, 16:10, 21:9 x HUD classic/off/overlay in the demo.
+
+## The game's font for the menus, widescreen pictures (2026-12-04)
+- menufont.jft is now made from Paul's edit of the game's own HARRY1.JFT sheet (extract_art.py
+  layout: 640 wide, 2-pixel gaps): liberty_assets.py game_font() takes each glyph's box from the
+  game's HARRY1.JFT and adds lit pixels joined to it in the gaps (his larger < > grew to 6x12);
+  colour numbers 214/6 (his editor's renumbering) and 254/253 -> shade levels 1/2, 244 (the
+  one-pixel placeholders in unused slots) -> none.  All 256 codes (CP437 accents included).
+  HARRY1's capitals start 4 rows down (menufont's old cut: 2), so menus.c draws glyph rows
+  FONT_TOP = 2 higher and every text position stays.  HARRY1 and ORDER's CHAR12.JFT are near
+  twins (~45 glyphs differ by edge pixels); the instruction pages still use CHAR12.
+- Game Options rows widened for the wider font: labels at x 76, right arrow ending at 243
+  (Paul's guide box was 79..239; "Sound < Sound Blaster >" needs 164 pixels).
+- Widescreen pictures: liberty_assets.py package() converts Paul's <BANK>_<NAME>_wide*.png /
+  _alpha.png / <brand>/<name>_wide.png to indexed PCX in the original's palette (the original's
+  colour numbers kept where the pixel is unchanged; within 4 per channel = the same colour;
+  otherwise the nearest: only SUB-0's (7,3,3), 2583 pixels).  Checked: every centre equals the
+  original except Paul's deliberate edits.
+- g_load_pcx now calls g_pcx_hook(name) (the name copied first: the Pascal string's buffer is
+  reused while loading) -> mn_pcx_loaded: liberty/wide/<name>.pcx or <brand>/alien-6|8_wide.pcx
+  becomes the backdrop present draws round the 320 screen (mn_wide_px/mn_wide_active, the main
+  menu's mainmenw.pcx kept apart); no wide version: plain 4:3.  In play a full-screen picture
+  (mission picture, F2 save, F1 help) records mn_pic_frame = W(054A) and present leaves the
+  widened play view off until the next frame of play.
+- g_draw_pcx_at calls g_pcx_at_hook first -> mn_pcx_at draws liberty/over/<name>.pcx with its
+  see-through colour (PCX header byte 64): the instruction pages' GRAVIS, KEYBOARD, STATUS.
+- Wide versions in use: APOGEE, SUB-0 (HARRY13), ALIEN-6 (both brands), ALIEN-8 (Carnage),
+  TERMINAL (HARRY15, high scores), ADVERT.1-5, HELP (instructions), RESUME1 (HARRY9), SAVE1 (in
+  play).  Converted but not shown by this release: HHP4, HHPREV4, PIRACY, PIRATE (no program or
+  script loads them); RESUME1/SAVE1 _blank (for real text later); over/helpscr (F1 help replaces
+  the whole screen, so see-through parts would look the same).  HH_PICDBG=1 prints each
+  full-screen picture and whether a wide version was found.
