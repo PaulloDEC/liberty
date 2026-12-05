@@ -243,7 +243,9 @@ static void adverts(void)
 {
     char nm[16];
     set_bank("harry.-0");
-    uint8_t page = 1, shown = 1;
+    /* (the DOS game never drew the first page until it was paged away from and back: Enhanced
+       draws it at once) */
+    uint8_t page = 1, shown = mn_enabled ? 0 : 1;
     for (;;) {
         if (shown != page) {
             screen(0);

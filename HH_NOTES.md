@@ -657,3 +657,29 @@ from the launch.
   HARRY5 runs (m_game_running).
 - Icon (Paul's 16x16): assets/icon/liberty.png -> liberty.ico (16..256, nearest) for the Windows
   exe (liberty.rc, WIN32 builds) and assets/liberty/icon32.rgba (embedded) for the title bar.
+
+## To do for the next release (Paul, 2026-12-04)
+- Stop requiring the original program files: mod_exec only checks that harryN.-0 exists before
+  running Liberty's own version (carnage.c run / run_if_exists).  Drop the check for the
+  programs Liberty implements; keep "run if exists" behaviour sensible for HARRY4 (decide: always
+  run, as the freeware release has it).  The HARRY5.-0 probe in sdl_main (finding the game
+  folder) must then look for a data file instead (HARRY.-0 or MAPS.-0).
+- Add required_files.txt to the release package listing what Liberty needs from the freeware
+  release: HARRY.-0, HARRY.HSB, ALIEN.ICO, MAPS.-0, SFX.-0, INTRO.-0, ORDER.-0, DT.1-DT.4,
+  REGEND.SCR; not needed: CARNAGE.EXE, ac-help.exe, Alien Carnage.pdf, readme.txt, HARRY99.-0,
+  HARRY0-15.-0 (once the above is done).  Liberty writes HARRY.CFG, HARRY.TOP, slot.1-5,
+  harryport.ini there itself.  (Check SHWREND.SCR / the shareware layout's needs separately.)
+- Then: quicksave (Phase 5), the 60 fps cap, live text for Save / Resume.
+
+## Paul's Linux notes (2026-12-05)
+- Ordering Info's first page: adverts() starts with shown = page = 1, so page 1 is never loaded
+  until paged away and back (the DOS game does the same: t_fe "harry9 adverts" matches).
+  Enhanced (mn_enabled): shown = 0, drawn at once.
+- Flamethrower (any weapon) won't fire while Harry touches a closed door (actor type 23h, state
+  1), whichever way he faces: the DOS game's rule (m_player_tick: e_player_touches(0x23)).
+- "Fires nonstop after starting a new game": not reproduced (keyboard or pad, Enhanced / Original,
+  fresh folder).  Hardened the paths where a press and its release could go different ways: a
+  key's release is now sent as whatever its press was sent as (sent_as[], so a binding or the
+  program changing while held can't leave a code down), and a pad button's release lets go of
+  exactly the keys its press sent (pad_sent[], e.g. A pressed on the level intro = fire + Enter,
+  released in play, used to release only fire).

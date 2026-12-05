@@ -109,6 +109,7 @@ extern double t_start;
 static long tap_down_tick[0x200]; static uint8_t tap_pending[0x200], tap_down[0x200], tap_seen[0x200];
 static long frames, ticks_run;            /* ticks_run: timer ticks so far (each polls the keys) */
 static int pad_ev;                      /* key_event: from the pad (already logical codes) */
+static int pad_rec = -1, pad_sent[32][4], pad_nsent[32];   /* the keys a button's press sent */
 static void key_event(int sc, int down)
 {
     if (!sc) return;
@@ -116,11 +117,30 @@ static void key_event(int sc, int down)
         if (down) mn_captured = (sc & 0x7f) == 0x01 ? -2 : mn_capture == 1 ? (sc & 0x7f) : mn_captured;
         return;
     }
-    if (in_vkeys && m_game_running && !pad_ev) {   /* Enhanced: keys to the actions bound to them */
-        int lc = ctl_translate_key(sc, LP(DSEG, U.cfg));
-        if (!lc) return;
-        if (lc != (sc & 0x7f)) sc = lc;
+    if (!pad_ev) {                      /* Enhanced: keys to the actions bound to them */
+        static int sent_as[0x200];      /* what a key's press was sent as: its release goes the same way */
+        int phys = sc & 0x1ff;
+        if (down) {
+            int lc = sc;
+            if (in_vkeys && m_game_running) {
+                int t = ctl_translate_key(sc, LP(DSEG, U.cfg));
+                lc = !t ? -1 : t != (sc & 0x7f) ? t : sc;
+            }
+            if (!sent_as[phys] || sent_as[phys] == lc) sent_as[phys] = lc;
+            if (lc < 0) return;
+            sc = lc;
+        } else {
+            int lc = sent_as[phys]; sent_as[phys] = 0;
+            if (lc < 0) return;
+            if (lc) sc = lc;
+            else if (in_vkeys && m_game_running) {          /* (pressed before the program started) */
+                int t = ctl_translate_key(sc, LP(DSEG, U.cfg));
+                if (!t) return;
+                if (t != (sc & 0x7f)) sc = t;
+            }
+        }
     }
+    if (down && pad_rec >= 0 && pad_nsent[pad_rec] < 4) pad_sent[pad_rec][pad_nsent[pad_rec]++] = sc;
     int k = sc & 0x1ff;
     if (down) { if (!tap_down[k]) { tap_down_tick[k] = ticks_run; tap_seen[k] = 0; } tap_down[k] = 1; tap_pending[k] = 0; }
     else {
@@ -156,7 +176,23 @@ static void bios_push(int ascii, int scan)
 }
 
 /* game controller -> the keys configured in HARRY.CFG (DS:F742..: L R U D fire thrust) */
+static void pad_map(int b, int down);
+/* a controller button: its press is mapped for wherever the game is (menu, play, a capture); its
+ * release lets go of exactly the keys the press sent, wherever the game has got to since */
 static void pad_button(int b, int down)
+{
+    if (b < 0 || b >= 32) return;
+    if (!down && pad_nsent[b] && !mn_capture) {
+        pad_ev = 1;
+        for (int i = 0; i < pad_nsent[b]; i++) key_event(pad_sent[b][i], 0);
+        pad_ev = 0; pad_nsent[b] = 0;
+        return;
+    }
+    if (down) { pad_nsent[b] = 0; pad_rec = b; }
+    pad_map(b, down);
+    pad_rec = -1;
+}
+static void pad_map(int b, int down)
 {
     int sc = 0;
     if (mn_capture) {                   /* Game Options wants a button (or Back / Start: cancel) */
