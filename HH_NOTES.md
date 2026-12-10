@@ -683,3 +683,53 @@ from the launch.
   program changing while held can't leave a code down), and a pad button's release lets go of
   exactly the keys its press sent (pad_sent[], e.g. A pressed on the level intro = fire + Enter,
   released in play, used to release only fire).
+
+## Paul's list for the next session (2026-12-08)
+1. Sound effects cutting each other off when they overlap: investigate (channel allocation in
+   the HQ mixer vs the original SB driver's single-channel behaviour).
+2. "F2 to Save" on the pre-level screen: a controller button / combo for the save menu.
+3. Fullscreen: hide the mouse pointer after 3 seconds without movement.
+4. Default window shape 16:9 (now follows the primary monitor's shape).
+5. Controller text entry (high scores, save names): up/down cycle the character, left/right
+   move between slots; the active slot starts at A and flashes yellow, with up/down arrows
+   above/below it if there is room.  Keyboard behaviour unchanged.
+6. "QUIT this game? Y/N" box: with a controller in use, an extra line naming the buttons for
+   Y and N.
+Also still open: no-program-files requirement + required_files.txt; quicksave; 60 fps cap;
+live text for Save / Resume.  Door-touch firing rule stays as the original (Paul, 2026-12-08).
+
+## Plan of the remaining work (agreed 2026-12-08)
+Controller text entry details (Paul): A-Z, 0-9, space (wrapping; no punctuation); A / Start
+confirm, B deletes back, Left / Right move; no arrows above/below: the olive line under the save
+slots becomes a line explaining the pad controls when a pad is in use; the last device used
+decides pad / keyboard entry.  Window: 16:9 by default whatever the monitor (Fill stays an option).
+
+Phase 7 (done 2026-12-11), quick polish: pointer hidden in fullscreen after 3 s; 16:9 default window; pad hint
+  line in the QUIT Y/N box; pad button for "F2 to Save" on the pre-level screen; first run
+  without HARRY.CFG uses defaults instead of opening Game Options; a message in the window when
+  a needed file is missing; intro (HARRY14 / dlg.c) and similar screens: Space skips the frame
+  waits for as long as it is held (DOS behaviour), so even a short press skips several -
+  Enhanced: one press = one step (act on the press, not the held state); check the other
+  front-end screens for the same held-key pattern.
+Phase 8, saving and text entry: Save / Resume screens in live text (blanked art, titles kept);
+  controller text entry (save names, high-score names) with the pad hint line; quicksave.
+Phase 9, sound and timing: overlapping sound effects cutting each other off; the 60 fps cap.
+Phase 10, release: drop the need for the HARRYn.-0 program files; required_files.txt in the
+  package; README / BUILDING review; full test pass on Windows, Linux, Steam Deck; release.
+Later / optional: Instructions pages in live text; F1 keyboard chart over the paused game
+  (Paul's see-through HELPSCR); M2Z1 "dots" (needs a screenshot / spot from Paul).
+
+## Phase 7 done (2026-12-11)
+- Pointer: shown while windowed; in fullscreen hidden 3 s after the mouse last moved
+  (pointer_update in pump).
+- widescreen = auto is now 16:9 in Enhanced (was fill = the monitor's shape); Fill stays a choice.
+- First run (no HARRY.CFG) in Enhanced: no set-up screen; Sound Blaster with music (carnage.c,
+  carnage_enhanced).  /C still opens it.
+- m_pad_active (Enhanced; a pad press sets it, a key press clears it): the QUIT box gets a
+  second line "A = Yes    B = No"; the pre-level screen shows "<Y> Save" and the pad's Y opens
+  the save menu there (m_prelevel_wait / m_pad_save).
+- Intro (dlg.c wait_ms, Enhanced: dlg_space_steps): a press of Space fast-forwards to the end of
+  the next 'P' pause, then normal pace until the next press (DOS: skipped waits while held).  The
+  other front-end screens checked: their keys end the screen (one action), no held-key repeat.
+- A missing program file now says which file and folder (mod_missing_hook) instead of quitting
+  silently; missing data files already had a message (vf_fatal_hook).

@@ -54,6 +54,12 @@ static int32_t val0(const char *s) { int32_t v; return fe_val_err(s, &v) ? 0 : v
 
 /* s0000_006d: ms/10 frames; fire / Enter / Esc (HARRY14: thrust too) fade out and leave with
  * 0Ah; holding space skips the frame waits */
+int dlg_space_steps;                    /* Enhanced: one press of Space = one step (see below) */
+static int ff, space_used, in_pause;
+/* Enhanced: a press of Space (not its holding) fast-forwards to the end of the next pause
+ * ('P' command): the line being written finishes at once and the pause after it is skipped,
+ * then the intro goes on at its own pace until the next press.  (The DOS game skipped the
+ * waits for as long as Space was held, so a short tap skipped an unpredictable amount.) */
 static void wait_ms(uint16_t ms)
 {
     uint16_t n = (uint16_t)(ms / 10);
@@ -65,7 +71,13 @@ static void wait_ms(uint16_t ms)
             if (DLG->intro && !tp_has_param("-RUN")) g_text_mode();
             tp_halt(0x0a);
         }
-        if (!B(U.keysnap + 0x39)) vsync();
+        if (dlg_space_steps) {
+            if (!B(U.keysnap + 0x39)) space_used = 0;
+            else if (!space_used) { space_used = 1; ff = 1; }
+            if (ff && in_pause) { ff = 0; break; }
+            if (!ff) vsync();
+        }
+        else if (!B(U.keysnap + 0x39)) vsync();
         if (i == n) break;
     }
 }
@@ -247,7 +259,9 @@ void dlg_exec(void)
     case '=': say(grey, 0); break;                  /* s0000_094e */
     case 'P':                                       /* s0000_0789 */
         copy(a, 2, 255);
+        in_pause = 1;
         wait_ms((uint16_t)((uint8_t)fe_val(a) * 1000));
+        in_pause = 0;
         break;
     case 'L': talk(); break;
     case 'I':                                       /* s0000_09c9 */

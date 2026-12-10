@@ -1117,12 +1117,16 @@ static int any_go_key(void)
     return in_fire || in_thrust || keysnap(0x1c) || keysnap(0x1d) || keysnap(0x39);
 }
 
+/* Enhanced, a controller in use (the platform keeps these): button hints instead of keys, and
+ * the pad's Y as F2 on the "<F2> Save" screen */
+int m_pad_active, m_prelevel_wait, m_pad_save;
+
 /* "<F2> Save" / "Ready" blink: 500 ticks of 1 ms each unless a start key is held; F2 opens
  * save/load.  Returns 1 when the player is ready. */
 static int ready_wait(void)
 {
     for (W(0x36a6) = 1; ; W(0x36a6)++) {
-        if (keysnap(0x3c)) { m_save_menu(); return 1; }
+        if (keysnap(0x3c) || m_pad_save) { m_pad_save = 0; m_prelevel_wait = 0; m_save_menu(); return 1; }
         if (!any_go_key()) tp_delay(1);
         if (W(0x36a6) == 0x1f4) return 0;
     }
@@ -1172,9 +1176,14 @@ void m_level_intro(void)
     g_vga_bank(0);
     B(0xf610) = 0xff;
     if (!demo_play) {
+        m_prelevel_wait = 1; m_pad_save = 0;
         for (;;) {
             g_vga_bank(0); g_vga_page(0);
-            g_bigtext(0x76, 0xa7, pstr_tmp(0x200, "<F2> Save", NULL));
+            if (m_pad_active) {                   /* (the same width: no leftovers when it changes) */
+                memset(LP(0xa000, 0xa7 * 320), 0, 320 * 13);
+                g_bigtext(0x7a, 0xa7, pstr_tmp(0x200, "<Y> Save", NULL));
+            }
+            else g_bigtext(0x76, 0xa7, pstr_tmp(0x200, "<F2> Save", NULL));
             g_bigtext(0x80, 0xb4, pstr_tmp(0x200, "Ready", NULL));
             if (ready_wait()) break;
             g_vga_bank(0); g_vga_page(0);
@@ -1182,6 +1191,7 @@ void m_level_intro(void)
             if (ready_wait()) break;
             if (any_go_key()) break;
         }
+        m_prelevel_wait = 0;
         B(6) = 0; health = 0x64; dying = 0;
     }
     g_screen(0);
@@ -1355,7 +1365,13 @@ void m_pause(void)
 void m_quit_prompt(void)
 {
     if (demo_play) { B(0x1c23) = 1; return; }
-    notice(0x46, 0x53, "QUIT this game (Y/N)?");
+    if (m_pad_active) {                       /* Enhanced, a controller in use: its buttons too */
+        notice(0x46, 0x4c, "QUIT this game (Y/N)?");
+        uint8_t *d = FP(SCRATCH(0)); const char *t = "A = Yes    B = No"; size_t n = strlen(t);
+        d[0] = (uint8_t)n; memcpy(d + 1, t, n);
+        g_text(0x58, 0x5c, SCRATCH(0), 1);
+    }
+    else notice(0x46, 0x53, "QUIT this game (Y/N)?");
     if (ask_yn() == 'Y') B(0x1c23) = 1;
     ask_done();
 }

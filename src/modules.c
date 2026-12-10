@@ -72,13 +72,18 @@ static int stand_in(const char *p)
     return 0;
 }
 
+void (*mod_missing_hook)(const char *file);
+
 int mod_exec(const char *prog, const char *args)
 {
     char p[64]; size_t i;
     for (i = 0; prog[i] && i < sizeof p - 1; i++) p[i] = (char)tolower((unsigned char)prog[i]);
     p[i] = 0;
     FILE *f = fs_open(p, "rb");
-    if (!f) return -1;
+    if (!f) {
+        if (mod_missing_hook) mod_missing_hook(p);     /* (the platform says which file) */
+        return -1;
+    }
     fclose(f);
     static char buf[300]; static char *av[24];
     snprintf(buf, sizeof buf, "%s", args);

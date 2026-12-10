@@ -57,7 +57,7 @@ static const char *DEFAULT_TEXT =
     "#         (logos fade up from black); auto = follow mode\n"
     "fades = auto\n"
     "# widescreen = off, fill (as wide as the window), or a shape: 16:9, 16:10, 21:9, ...\n"
-    "#              (the play area grows to the sides); auto = fill in enhanced mode, else off\n"
+    "#              (the play area grows to the sides); auto = 16:9 in enhanced mode, else off\n"
     "widescreen = auto\n"
     "# hud = on, off (the play area fills the screen), or overlay (play area to the bottom,\n"
     "#       HUD drawn over it)\n"
@@ -172,7 +172,7 @@ int settings_high_fps(void) { return hh_cfg.framerate < 0 ? hh_cfg.mode == HH_EN
 int settings_runahead(void) { return hh_cfg.runahead < 0 ? hh_cfg.mode == HH_ENHANCED : hh_cfg.runahead; }
 int settings_text_screens(void) { return hh_cfg.text_screens < 0 ? hh_cfg.mode != HH_ENHANCED : hh_cfg.text_screens; }
 int settings_clean_fades(void) { return hh_cfg.fades < 0 ? hh_cfg.mode == HH_ENHANCED : hh_cfg.fades; }
-double settings_widescreen(void) { return hh_cfg.widescreen == -1 ? (hh_cfg.mode == HH_ENHANCED ? -2 : 0) : hh_cfg.widescreen; }
+double settings_widescreen(void) { return hh_cfg.widescreen == -1 ? (hh_cfg.mode == HH_ENHANCED ? 16.0 / 9 : 0) : hh_cfg.widescreen; }   /* (auto: 16:9 whatever the monitor) */
 int settings_new_menus(void) { return hh_cfg.menus < 0 ? hh_cfg.mode == HH_ENHANCED : hh_cfg.menus; }
 
 void settings_set(const char *key, const char *value)

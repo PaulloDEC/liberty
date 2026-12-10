@@ -182,6 +182,8 @@ static void pad_map(int b, int down);
 static void pad_button(int b, int down)
 {
     if (b < 0 || b >= 32) return;
+    if (down && hh_cfg.mode == HH_ENHANCED) m_pad_active = 1;      /* (hints name the pad's buttons) */
+    if (down && b == PB_Y && m_prelevel_wait && !mn_capture) { m_pad_save = 1; return; }   /* Y: "Save" */
     if (!down && pad_nsent[b] && !mn_capture) {
         pad_ev = 1;
         for (int i = 0; i < pad_nsent[b]; i++) key_event(pad_sent[b][i], 0);
@@ -604,15 +606,27 @@ static void do_halt(int code) { halt_code = code; longjmp(halt_jb, 1); }
 static int carnage_halt_flag;
 
 static void quit_all(void) { carnage_halt_flag = 1; longjmp(halt_jb, 2); }
+/* the mouse pointer: shown when the mouse moves; in fullscreen hidden again after 3 seconds */
+static uint32_t mouse_moved_at;
+static void pointer_update(void)
+{
+    static int shown = -1;
+    int fs = win && (SDL_GetWindowFlags(win) & SDL_WINDOW_FULLSCREEN_DESKTOP);
+    int want = !fs || (mouse_moved_at && SDL_GetTicks() - mouse_moved_at < 3000);
+    if (want != shown) { SDL_ShowCursor(want ? SDL_ENABLE : SDL_DISABLE); shown = want; }
+}
 static void pump(void)
 {
     SDL_Event e;
+    pointer_update();
     while (SDL_PollEvent(&e)) {
         if (getenv("HH_EVDEBUG")) fprintf(stderr, "event %x\n", e.type);
         switch (e.type) {
         case SDL_QUIT: quit_all();
+        case SDL_MOUSEMOTION: mouse_moved_at = SDL_GetTicks(); if (!mouse_moved_at) mouse_moved_at = 1; break;
         case SDL_KEYDOWN: case SDL_KEYUP: {
             int down = e.type == SDL_KEYDOWN;
+            if (down) m_pad_active = 0;                                  /* the keyboard again */
             if (down && e.key.keysym.scancode == 40 && (e.key.keysym.mod & KMOD_ALT)) {     /* Alt+Enter */
                 if (!e.key.repeat) {
                     hh_cfg.fullscreen = !(SDL_GetWindowFlags(win) & SDL_WINDOW_FULLSCREEN_DESKTOP);
@@ -756,6 +770,17 @@ static int readkey(void)
 }
 static void kb_bios(int on) { bios_mode = on; bios_n = 0; bios_ext = -1; }
 
+static void missing_file(const char *file)
+{
+    char m[1400], up[64]; size_t i;
+    for (i = 0; file[i] && i < sizeof up - 1; i++) up[i] = (char)toupper((unsigned char)file[i]);
+    up[i] = 0;
+    snprintf(m, sizeof m, "%s can't find %s in the game folder:\n%s\n\nIt needs the files of the "
+             "freeware Alien Carnage release (see required_files.txt).", mn_title(), up, g_datadir);
+    fprintf(stderr, "%s\n", m);
+    SDL_ShowSimpleMessageBox(0x10, mn_title(), m, win);
+}
+
 static void fatal(const char *msg)
 {
     fprintf(stderr, "Fatal: %s\n", msg);
@@ -887,7 +912,6 @@ int main(int argc, char **argv)
         if (SDL_GetRendererInfo(ren, &ri) == 0 && !(ri.flags & SDL_RENDERER_TARGETTEXTURE)) can_target = 0;
         tex = SDL_CreateTexture(ren, SDL_PIXELFORMAT_ARGB8888, SDL_TEXTUREACCESS_STREAMING, 320, 200);
     }
-    SDL_ShowCursor(0);
     SDL_AudioSpec want = { 0 }, have;
     want.freq = 44100; want.format = AUDIO_S16SYS; want.channels = 2; want.samples = 1024; want.callback = audio_cb;
     adev = SDL_OpenAudioDevice(NULL, 0, &want, &have, 0);
@@ -897,12 +921,14 @@ int main(int argc, char **argv)
 
     tp_idle_hook = idle; tp_delay_hook = delay; tp_readkey_hook = readkey; tp_keypressed_hook = keypressed;
     tp_runerror_hook = runerror; g_vsync_hook = vsync;
-    g_fatal_hook = fatal; vf_fatal_hook = fatal; m_kb_bios_hook = kb_bios;
+    g_fatal_hook = fatal; vf_fatal_hook = fatal; mod_missing_hook = missing_file; m_kb_bios_hook = kb_bios;
     e_joy_read_hook = no_joystick; e_speaker_hook = sb_speaker;
     h0_blaster_hook = blaster_env;
     m_frame_sync_hook = frame_sync; m_cfg_loaded_hook = cfg_loaded;
 
     carnage_exec = mod_exec; carnage_halt = carnage_halt_cb; carnage_text_screen = text_screen;
+    carnage_enhanced = hh_cfg.mode == HH_ENHANCED;
+    { extern int dlg_space_steps; dlg_space_steps = carnage_enhanced; }   /* intro: Space = one step */
     mod_unported_hook = unported; fe_sb_probe_hook = sb_present;
     { FILE *t = fs_open("HARRY5.-0", "rb");
       if (!t) { const char *m = "HARRY5.-0 not found: use -d <Alien Carnage folder>";

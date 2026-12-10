@@ -13,6 +13,7 @@ static int shareware, demo_only, first_run, slowpal;
 static uint8_t credits_flag = 1;               /* DS:0104: which credits screen is next */
 static int c_argc; static char **c_argv;
 int (*carnage_exec)(const char *prog, const char *args);
+int carnage_enhanced;
 void (*carnage_halt)(int code);
 void (*carnage_text_screen)(const uint8_t *cells);   /* 80x25 char/attr pairs, 4000 bytes */
 
@@ -190,7 +191,12 @@ int carnage_main(int argc, char **argv)
         al = strlen(t); if (al > 0x50) al = 0x50; memcpy(all, t, al); all[al] = 0;
     }
     run("harry1.-0", all);
-    if (fresh || param("/C")) run("harry0.-0", "-RUN");
+    if (fresh && carnage_enhanced && !param("/C")) {
+        /* Enhanced: no set-up screen on the first run, but its sensible choice: the Sound Blaster
+           with music (Game Options has the rest) */
+        cfg[0x00] = 2; cfg[0x03] = 0; save_cfg();
+    }
+    else if (fresh || param("/C")) run("harry0.-0", "-RUN");
     if (!param("SKIP")) {
         run("harry13.-0", "");
         run_if_exists("harry14.-0", "-RUN");

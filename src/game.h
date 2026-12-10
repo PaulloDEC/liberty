@@ -22,7 +22,8 @@ void m_keys(void);
 void m_wipe(void); void m_level_done(void); void m_frame_render(void); void m_draw_scene(void); void m_spec_frame(void);
 extern void (*m_interp_hook)(int phase);
 extern int m_fix_prompts, m_scene_no_boss_bar, m_in_session;
-extern int m_options_request, m_game_running;            /* Enhanced: the pad's Start asks for Game Options in play */
+extern int m_options_request, m_game_running;
+extern int m_pad_active, m_prelevel_wait, m_pad_save;   /* Enhanced: controller hints, pad Y = F2 before a level */            /* Enhanced: the pad's Start asks for Game Options in play */
 extern void (*m_options_hook)(void);     /* ... which the platform shows (menus.c mn_options) */
 int m_boss_bar_end(void);     /* Enhanced: Y/N prompts answer N properly */
 void m_load_map(void); void m_level_intro(void);
