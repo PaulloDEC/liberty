@@ -9,6 +9,10 @@ extern uint8_t *mn_wide_px;
 extern int mn_pic_frame;
 extern int mn_widescreen;             /* set by the platform: widescreen is on */               /* in play: the frame a full-screen picture came up on */
 void mn_pcx_loaded(const uint8_t *pname);              /* g_pcx_hook */
+void mn_save_note(int entering);       /* the Save screen's note (a controller: how to write a name) */
+/* a name being written (save slot, high score): the platform's controller entry edits it */
+extern uint8_t *mn_text_buf;           /* the Pascal string being written, or NULL */
+extern int mn_text_max, mn_text_set;   /* its longest; 0: A-Z 0-9 space, 1: A-Z space */
 int mn_pcx_at(const uint8_t *pname, uint16_t x, uint16_t y);   /* g_pcx_at_hook */
 void mn_init(int enhanced);            /* after the game folder is known */
 int mn_text_width(const char *s);

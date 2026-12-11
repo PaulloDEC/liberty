@@ -13,4 +13,5 @@ extern ip_keyframe ra_kpred;
 void ra_init(void);                 /* after ip_init */
 void ra_service(void);              /* from the platform's wait loop */
 void ra_input_changed(void);        /* a key or button went down or up */
+int ra_predicting(void);                  /* inside a prediction (not a real frame) */
 #endif

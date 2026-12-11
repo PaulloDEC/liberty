@@ -12,6 +12,7 @@
 #include "vf.h"
 #include "game.h"
 #include "fe.h"
+#include "menus.h"
 
 extern void (*m_kb_bios_hook)(int on);
 
@@ -238,13 +239,30 @@ void harry8_main(void)
         bbk_text(LP(DSEG, NAME), (uint16_t)(0x8c - name_width() / 2), 0x64);
         B(NAME) = 0;
         MEM[0x41a] = MEM[0x41c];                 /* empty the BIOS key buffer */
+        /* Enhanced: a controller writes the name (A-Z and space; the platform turns its buttons
+           into keys on mn_text_buf): it starts with an A and the letter being chosen flashes */
+        mn_text_buf = LP(DSEG, NAME); mn_text_max = 6; mn_text_set = 1;
+        if (m_pad_active) {
+            B(NAME) = 1; B(NAME + 1) = 'A';
+            put_image(BUF1, 0, 0x64, 0x13f, 0x95);
+            bbk_text(LP(DSEG, NAME), (uint16_t)(0x96 - name_width() / 2), 0x64);
+        }
         for (;;) {
             SECS = 0;
+            int flash = 0, shown = 1;
             for (;;) {                           /* 40 "seconds" of 60 ticks, or a key */
                 FE_POINT();
                 if (W(M.tick_count) > 0x3c) { SECS++; W(M.tick_count) = 0; }
                 if (SECS == 40) break;
                 if (tp_keypressed()) break;
+                if (m_pad_active && B(NAME) && ++flash >= 25) {     /* (about 3 times a second) */
+                    flash = 0; shown = !shown;
+                    uint8_t keep = B(NAME + B(NAME));
+                    if (!shown) B(NAME + B(NAME)) = ' ';
+                    put_image(BUF1, 0, 0x64, 0x13f, 0x95);
+                    bbk_text(LP(DSEG, NAME), (uint16_t)(0x96 - name_width() / 2), 0x64);
+                    B(NAME + B(NAME)) = keep;
+                }
                 tp_idle();
             }
             if ((int32_t)SECS < 40) CH = tp_readkey();
@@ -264,6 +282,7 @@ void harry8_main(void)
             }
             if (CH == 0x0d && B(NAME) > 0) break;
         }
+        mn_text_buf = NULL;
         B(M.music_fade) = 0; B(M.cyc_on) = 0;
         fe_fade_out();
         insert();

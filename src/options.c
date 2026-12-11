@@ -223,10 +223,10 @@ static void remap_draw(int pad, int row, int capture, const char *note)
     for (int y = 0; y < 200; y++) memset(MEM + 0xa0000 + y * 320, 0, 320);
     const char *t = pad ? "Controller" : "Keyboard";
     mn_text(159 - mn_text_width(t) / 2, 18, t, c_title, 2);
-    int y0 = pad ? 48 : 36;
+    int y0 = pad ? 36 : 30, pitch = pad ? 12 : 11;   /* (the keyboard's 12 rows at the guide's 11) */
     for (int i = 0; i <= n; i++) {
-        int sel = i == row, y = y0 + 12 * i;
-        if (i == n) { mn_label(LABEL_X, y + (pad ? 6 : 4), "Reset to Defaults", sel, 0); break; }
+        int sel = i == row, y = y0 + pitch * i;
+        if (i == n) { mn_label(LABEL_X, y + 3, "Reset to Defaults", sel, 0); break; }
         int a = first + i;
         mn_label(LABEL_X, y, ctl_action_name(a), sel, 0);
         const char *v = sel && capture ? "?"
@@ -236,13 +236,13 @@ static void remap_draw(int pad, int row, int capture, const char *note)
     if (pad) {                                  /* the fixed ones, for reference */
         static const char *const fixed[3][2] = { { "Move", "D-pad / Stick" }, { "Game Options", "Start" }, { "Quit", "Back" } };
         for (int i = 0; i < 3; i++) {
-            int y = 126 + 10 * i;
+            int y = 136 + 10 * i;
             mn_text(LABEL_X, y, fixed[i][0], c_dim, 2);
             mn_text(VAL_R - mn_text_width(fixed[i][1]), y, fixed[i][1], c_dim, 2);
         }
     }
     if (capture) note = pad ? "Press a button" : "Press a key";
-    if (note) mn_text(159 - mn_text_width(note) / 2, 163, note, c_sel, 2);
+    if (note) mn_text(159 - mn_text_width(note) / 2, 167, note, c_sel, 2);
     const char *f = capture ? (pad ? "Back Cancel" : "Esc Cancel") : "Enter Change   Esc Back";
     mn_text(159 - mn_text_width(f) / 2, 181, f, c_foot, 2);
 }

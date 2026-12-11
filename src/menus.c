@@ -25,8 +25,31 @@ uint8_t *mn_wide_px;                    /* mn_wide_w x 200: the main menu's or p
 int mn_pic_frame = -1;
 int mn_widescreen;                      /* the platform: widescreen is on */                  /* in play: the frame a full-screen picture came up on */
 static uint8_t *menu_wide_px, *pic_px;  /* the main menu's wide picture; the last other one */
+static int pic_w, pic_live;
+/* put back the wordless picture over x0..x1-1, y0..y1-1 */
+static void pic_restore(int x0, int x1, int y0, int y1)
+{
+    if (!pic_px) return;
+    int ox = (pic_w - 320) / 2;
+    for (int y = y0; y < y1; y++) memcpy(MEM + 0xa0000 + y * 320 + x0, pic_px + y * pic_w + ox + x0, (size_t)(x1 - x0));
+}
+/* the Save screen's note under the slots: the DOS words, or with a controller while a name is
+ * being written, how to write it */
+void mn_save_note(int entering)
+{
+    extern int m_pad_active;
+    static const uint8_t olive[] = { 29, 31 };
+    if (!mn_enabled || pic_live != 2) return;
+    pic_restore(8, 312, 134, 163);
+    const char *a = "Your saved game will only take effect", *b = "at the beginning of each level.";
+    if (entering && m_pad_active) { a = "Up/Down: letter    Left/Right: move"; b = "A: save    B: delete    Back: cancel"; }
+    mn_text(160 - mn_text_width(a) / 2, 136, a, olive, 2);     /* (centred: the game's font is wider) */
+    mn_text(160 - mn_text_width(b) / 2, 148, b, olive, 2);
+}
 static int menu_wide_w;
 int mn_capture, mn_captured = -1;
+uint8_t *mn_text_buf;
+int mn_text_max, mn_text_set;
 int mn_brand, mn_pad_menu, mn_scale_cur, mn_scale_max = 1, mn_music_kept;
 void (*mn_apply_hook)(void);
 
@@ -273,16 +296,30 @@ void mn_pcx_loaded(const uint8_t *pname)
     snprintf(stem, sizeof stem, "%s", nm);
     char *dot = strrchr(stem, '.');
     if (dot && !strcmp(dot, ".pcx")) *dot = 0;
+    int live = !strcmp(stem, "save1") ? 2 : !strcmp(stem, "resume1") ? 1 : 0;   /* words written here */
     if (!strcmp(stem, "alien-6") || !strcmp(stem, "alien-8"))
         snprintf(path, sizeof path, "%s/%s_wide.pcx", mn_brand ? "halloween" : "carnage", stem);
-    else snprintf(path, sizeof path, "wide/%s.pcx", stem);
+    else snprintf(path, sizeof path, "wide/%s%s.pcx", stem, live ? "_blank" : "");
     int w, h;
     uint8_t *px = load_pcx(path, &w, &h);
     if (getenv("HH_PICDBG")) fprintf(stderr, "picture %s: %s %s\n", nm, path, px ? "wide" : "-");
     if (!px) return;
     if (h != 200 || w < 320 || w > 640) { free(px); return; }
-    free(pic_px); pic_px = px;
-    mn_wide_px = pic_px; mn_wide_w = w; mn_wide_active = 1;
+    free(pic_px); pic_px = px; pic_w = w; pic_live = live;
+    mn_wide_px = pic_px; mn_wide_w = w; mn_wide_active = mn_widescreen;
+    if (live) {                         /* Save / Resume: the wordless picture's words areas, the words */
+        if (!mn_widescreen) {
+            pic_restore(8, 312, 134, 163); pic_restore(80, 300, 178, 194);
+        }
+        else for (int y = 0; y < 200; y++) memcpy(MEM + 0xa0000 + y * 320, px + y * w + (w - 320) / 2, 320);
+        static const uint8_t foot[] = { 95, 105 };
+        int x0 = live == 2 ? 88 : 90;
+        mn_text(x0, 180, "Move", foot, 2);
+        mn_text(x0 + 83, 180, "Select", foot, 2);
+        mn_text(x0 + 158, 180, "Exit", foot, 2);
+        if (live == 2) mn_save_note(0);
+        return;
+    }
     /* the wide picture's middle replaces the game's own (Paul's touch-ups there, and the old
        picture's edge lines, which the wide one moves out to its sides) */
     if (mn_widescreen)

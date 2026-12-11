@@ -3,6 +3,9 @@
 #include "engine.h"
 #include "gfx.h"
 #include "game.h"
+#include "menus.h"
+#include "quicksave.h"
+#include "runahead.h"
 #include "snd.h"
 #include "units.h"
 #include "sys.h"
@@ -914,6 +917,7 @@ void m_keys(void)
     if (keysnap(0x3b)) m_help();
     if (keysnap(0x3c)) m_save_menu();
     if ((m_options_request || keysnap(0x3d)) && m_options_hook) m_ingame_options();   /* Enhanced */
+    qs_service(ra_predicting());                                                    /* Enhanced */
     m_options_request = 0;
     if (keysnap(0x49)) up = 1;
     if (in_up && B(0xac61)) up = 1;
@@ -1404,18 +1408,30 @@ static void input_line(uint8_t *dst, uint16_t x, uint16_t y, uint8_t maxlen)
     B(0x054c) = 1;
     kb_bios_on();
     uint8_t s[256]; s[0] = 0;
+    /* Enhanced: a controller writes the name (the platform turns its buttons into keys on
+       mn_text_buf): the slot starts with an A and the letter being chosen flashes */
+    mn_text_buf = s; mn_text_max = maxlen; mn_text_set = 0;
+    if (m_pad_active) { s[0] = 1; s[1] = 'A'; }
+    mn_save_note(1);
     for (;;) {
         do {
-            text_c(x, y, s, "* "); tp_delay(0x32);
-            text_c(x, y, s, " "); tp_delay(0x32);
+            if (m_pad_active && s[0]) {
+                uint8_t t[256]; memcpy(t, s, (size_t)s[0] + 1);
+                text_c(x, y, s, " "); tp_delay(0x32);
+                t[t[0]] = ' '; text_c(x, y, t, " "); tp_delay(0x32);
+            } else {
+                text_c(x, y, s, "* "); tp_delay(0x32);
+                text_c(x, y, s, " "); tp_delay(0x32);
+            }
         } while (!tp_keypressed());
         uint8_t c = (uint8_t)toupper(tp_readkey());
-        if (c == 0x1b) { dst[0] = 8; memcpy(dst + 1, "<cancel>", 8); kb_bios_off(); B(0x054c) = 0; return; }
+        if (c == 0x1b) { dst[0] = 8; memcpy(dst + 1, "<cancel>", 8); break; }
         if (c == 8) { if (s[0]) s[0]--; }
         else if (c >= 0x20 && c <= 0x7a && s[0] < maxlen) s[++s[0]] = c;
-        if (c == 0x0d) break;
+        if (c == 0x0d) { memcpy(dst, s, (size_t)s[0] + 1); break; }
     }
-    memcpy(dst, s, (size_t)s[0] + 1);
+    text_c(x, y, s, " ");
+    mn_text_buf = NULL; mn_save_note(0);
     kb_bios_off(); B(0x054c) = 0;
 }
 

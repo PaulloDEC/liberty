@@ -5,13 +5,13 @@
 #include "controls.h"
 #include "settings.h"
 
-int ctl_key[A_COUNT] = { -1, -1, -1, -1, -1, -1, 0x39, 0x49, 0x51 };
-static const int pad_default[A_COUNT] = { -1, -1, -1, -1, PB_A, PB_B, PB_X, PB_LB, PB_RB };
-int ctl_pad[A_COUNT] = { -1, -1, -1, -1, PB_A, PB_B, PB_X, PB_LB, PB_RB };
-static const int fixed_code[A_COUNT] = { 0, 0, 0, 0, 0, 0, 0x39, 0x49, 0x51 };
-static const char *const ini_name[A_COUNT] = { "left", "right", "up", "down", "fire", "thrust", "weapon", "lookup", "lookdown" };
+int ctl_key[A_COUNT] = { -1, -1, -1, -1, -1, -1, 0x39, 0x49, 0x51, 0x3f, 0x43 };
+static const int pad_default[A_COUNT] = { -1, -1, -1, -1, PB_A, PB_B, PB_X, PB_LT, PB_RT, PB_LB, PB_RB };
+int ctl_pad[A_COUNT] = { -1, -1, -1, -1, PB_A, PB_B, PB_X, PB_LT, PB_RT, PB_LB, PB_RB };
+static const int fixed_code[A_COUNT] = { 0, 0, 0, 0, 0, 0, 0x39, 0x49, 0x51, 0, 0 };
+static const char *const ini_name[A_COUNT] = { "left", "right", "up", "down", "fire", "thrust", "weapon", "lookup", "lookdown", "quicksave", "quickload" };
 static const char *const act_name[A_COUNT] = { "Move Left", "Move Right", "Up", "Down", "Fire", "Thrust",
-                                               "Next Weapon", "Look Up", "Look Down" };
+                                               "Next Weapon", "Look Up", "Look Down", "Quicksave", "Quickload" };
 
 const char *ctl_action_name(int a) { return a >= 0 && a < A_COUNT ? act_name[a] : "?"; }
 
@@ -49,8 +49,9 @@ const char *ctl_pad_name(int b) { return b >= 0 && b < PB_COUNT && pad_names[b] 
 
 int ctl_key_reserved(int sc)
 {
-    /* Esc (quit), F1-F12, P (pause), T (turbo), M (music), R (radar), J (joystick), 1-7 (weapons) */
-    return sc <= 0x01 || (sc >= 0x02 && sc <= 0x08) || (sc >= 0x3b && sc <= 0x44) || sc == 0x57 || sc == 0x58
+    /* Esc (quit), F1 / F2 / F3 / F10 / F12, P (pause), T (turbo), M (music), R (radar),
+       J (joystick), 1-7 (weapons); F4-F9 and F11 are free */
+    return sc <= 0x01 || (sc >= 0x02 && sc <= 0x08) || (sc >= 0x3b && sc <= 0x3d) || sc == 0x44 || sc == 0x58
         || sc == 0x19 || sc == 0x14 || sc == 0x32 || sc == 0x13 || sc == 0x24 || sc >= 0x60;
 }
 int ctl_pad_bindable(int b)
@@ -66,6 +67,12 @@ int ctl_key_of(int a, const uint8_t *cfg)
     return -1;
 }
 int ctl_logical(int a) { return a < 6 ? CTL_VBASE + a : fixed_code[a]; }
+int ctl_key_action(int sc, const uint8_t *cfg)
+{
+    sc &= 0x7f;
+    for (int a = 0; a < A_COUNT; a++) if (ctl_key_of(a, cfg) == sc) return a;
+    return -1;
+}
 
 int ctl_translate_key(int sc, const uint8_t *cfg)
 {
@@ -100,7 +107,7 @@ void ctl_bind_pad(int a, int b)
 
 void ctl_reset_keys(void)
 {
-    static const int def[A_COUNT] = { 0x4b, 0x4d, 0x48, 0x50, 0x1d, 0x38, 0x39, 0x49, 0x51 };
+    static const int def[A_COUNT] = { 0x4b, 0x4d, 0x48, 0x50, 0x1d, 0x38, 0x39, 0x49, 0x51, 0x3f, 0x43 };
     for (int a = 0; a < A_COUNT; a++) ctl_key[a] = def[a];
 }
 void ctl_reset_pad(void) { memcpy(ctl_pad, pad_default, sizeof ctl_pad); }

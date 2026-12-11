@@ -711,7 +711,7 @@ Phase 7 (done 2026-12-11), quick polish: pointer hidden in fullscreen after 3 s;
   waits for as long as it is held (DOS behaviour), so even a short press skips several -
   Enhanced: one press = one step (act on the press, not the held state); check the other
   front-end screens for the same held-key pattern.
-Phase 8, saving and text entry: Save / Resume screens in live text (blanked art, titles kept);
+Phase 8 (done 2026-12-11), saving and text entry: Save / Resume screens in live text (blanked art, titles kept);
   controller text entry (save names, high-score names) with the pad hint line; quicksave.
 Phase 9, sound and timing: overlapping sound effects cutting each other off; the 60 fps cap.
 Phase 10, release: drop the need for the HARRYn.-0 program files; required_files.txt in the
@@ -733,3 +733,24 @@ Later / optional: Instructions pages in live text; F1 keyboard chart over the pa
   other front-end screens checked: their keys end the screen (one action), no held-key repeat.
 - A missing program file now says which file and folder (mod_missing_hook) instead of quitting
   silently; missing data files already had a message (vf_fatal_hook).
+
+## Phase 8 (2026-12-11)
+- Save / Resume in live text (new menus): mn_pcx_loaded serves wide/save1_blank /
+  resume1_blank (Paul's wordless art, titles kept); widescreen: the whole middle, 4:3: only the
+  word areas put back over the game's picture (its edge lines stay); footer words at the
+  original places (Resume x 90/173/248, Save 88/171/246, cell top 180, colours 95/105); the Save
+  note (olive 29/31) centred at cell tops 136/148 (HARRY1 is wider than the original's font).
+  mn_save_note(entering): with a controller while a name is written, it explains the buttons.
+- Controller text entry: the game's own entries (game.c input_line for save names, harry8 for
+  high scores) set mn_text_buf / max / set; with m_pad_active the name starts as "A" and the
+  letter being chosen flashes.  sdl_main pad_text turns the pad into the keys those entries
+  read: Up / Down = Backspace + the next / previous letter (save: A-Z 0-9 space, high score:
+  A-Z space), Right = a new letter (A), Left / B = Backspace, A / Start = Enter, Back = Esc;
+  Up / Down held repeat after 0.4 s every 90 ms.  HH_MODARGS (tests) passes a program its
+  arguments ("CHEAT 999999" for HARRY8).
+- Quicksave (quicksave.c): all of MEM + DAC + CRTC start + the run-ahead C values + Decaf state,
+  in quick.sav (1.1 MB), taken and loaded in m_keys (the same point of the frame), only in
+  real frames (ra_predicting()).  Loads only into the same mission and zone (the port's own
+  copies of the zone's graphics / sounds / music are not in it).  Actions A_QSAVE / A_QLOAD
+  (F5 / F9; pad LB / RB, look up / down moved to LT / RT) are taken by the platform, never sent to the game; F4-F9
+  and F11 are now bindable.  Keyboard remap page: 11 rows at an 11-pixel pitch.

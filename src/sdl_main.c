@@ -30,6 +30,7 @@
 #include "menus.h"
 #include "embedded.h"
 #include "controls.h"
+#include "quicksave.h"
 #include "decaf.h"
 #include "h5boot.h"
 #include "vf.h"
@@ -117,6 +118,13 @@ static void key_event(int sc, int down)
         if (down) mn_captured = (sc & 0x7f) == 0x01 ? -2 : mn_capture == 1 ? (sc & 0x7f) : mn_captured;
         return;
     }
+    if (!pad_ev && in_vkeys && m_game_running) {   /* quicksave / quickload keys: the port's own */
+        int a = ctl_key_action(sc, LP(DSEG, U.cfg));
+        if (a == A_QSAVE || a == A_QLOAD) {
+            if (down && m_in_session) { if (a == A_QSAVE) qs_save_request = 1; else qs_load_request = 1; }
+            return;
+        }
+    }
     if (!pad_ev) {                      /* Enhanced: keys to the actions bound to them */
         static int sent_as[0x200];      /* what a key's press was sent as: its release goes the same way */
         int phys = sc & 0x1ff;
@@ -177,6 +185,28 @@ static void bios_push(int ascii, int scan)
 
 /* game controller -> the keys configured in HARRY.CFG (DS:F742..: L R U D fire thrust) */
 static void pad_map(int b, int down);
+/* a name being written with the controller (mn_text_buf): Up / Down change the last letter,
+ * Right adds a letter (A), Left / B delete one, A / Start finish, Back cancels; turned into the
+ * keys the game's own entry reads */
+static const char *pad_text_set(void) { return mn_text_set ? "ABCDEFGHIJKLMNOPQRSTUVWXYZ " : "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789 "; }
+static int pad_held_dir = -1; static uint32_t pad_repeat_at;
+static void pad_text(int b)
+{
+    const char *set = pad_text_set(); int n = (int)strlen(set), len = mn_text_buf[0];
+    switch (b) {
+    case PB_UP: case PB_DOWN: {
+        if (!len) { bios_push(set[b == PB_DOWN ? 0 : n - 1], 0); break; }
+        const char *p = strchr(set, mn_text_buf[len]);
+        int i = p ? (int)(p - set) : 0;
+        i = (i + (b == PB_DOWN ? 1 : n - 1)) % n;
+        bios_push(8, 0x0e); bios_push(set[i], 0);
+        break; }
+    case PB_RIGHT: if (len < mn_text_max) bios_push(set[0], 0); break;
+    case PB_LEFT: case PB_B: bios_push(8, 0x0e); break;
+    case PB_A: case PB_START: bios_push(13, 0x1c); break;
+    case PB_BACK: bios_push(27, 0x01); break;
+    }
+}
 /* a controller button: its press is mapped for wherever the game is (menu, play, a capture); its
  * release lets go of exactly the keys the press sent, wherever the game has got to since */
 static void pad_button(int b, int down)
@@ -184,6 +214,11 @@ static void pad_button(int b, int down)
     if (b < 0 || b >= 32) return;
     if (down && hh_cfg.mode == HH_ENHANCED) m_pad_active = 1;      /* (hints name the pad's buttons) */
     if (down && b == PB_Y && m_prelevel_wait && !mn_capture) { m_pad_save = 1; return; }   /* Y: "Save" */
+    if (mn_text_buf && !mn_capture) {   /* writing a name */
+        if (down) { pad_text(b); if (b == PB_UP || b == PB_DOWN) { pad_held_dir = b; pad_repeat_at = SDL_GetTicks() + 400; } }
+        else if (b == pad_held_dir) pad_held_dir = -1;
+        return;
+    }
     if (!down && pad_nsent[b] && !mn_capture) {
         pad_ev = 1;
         for (int i = 0; i < pad_nsent[b]; i++) key_event(pad_sent[b][i], 0);
@@ -217,7 +252,10 @@ static void pad_map(int b, int down)
         case PB_LEFT: lc = CTL_VBASE + A_LEFT; break;    case PB_RIGHT: lc = CTL_VBASE + A_RIGHT; break;
         case PB_BACK: lc = 0x01; if (down) bios_push(27, 0x01); break;               /* Esc */
         case PB_START: if (down && mn_enabled) m_options_request = 1; return;       /* Game Options */
-        default: { int a = ctl_pad_action(b); if (a >= 0) lc = ctl_logical(a); }
+        default: {
+            int a = ctl_pad_action(b);
+            if (a == A_QSAVE || a == A_QLOAD) { if (down) { if (a == A_QSAVE) qs_save_request = 1; else qs_load_request = 1; } return; }
+            if (a >= 0) lc = ctl_logical(a); }
         }
         if (b == PB_A && down) bios_push('Y', 0x15);   /* (the game's Y/N questions) */
         if (b == PB_B && down) bios_push('N', 0x31);
@@ -619,6 +657,10 @@ static void pump(void)
 {
     SDL_Event e;
     pointer_update();
+    if (pad_held_dir >= 0) {            /* holding Up / Down while writing a name: letters run on */
+        if (!mn_text_buf) pad_held_dir = -1;
+        else if ((int32_t)(SDL_GetTicks() - pad_repeat_at) >= 0) { pad_text(pad_held_dir); pad_repeat_at = SDL_GetTicks() + 90; }
+    }
     while (SDL_PollEvent(&e)) {
         if (getenv("HH_EVDEBUG")) fprintf(stderr, "event %x\n", e.type);
         switch (e.type) {
@@ -921,7 +963,7 @@ int main(int argc, char **argv)
 
     tp_idle_hook = idle; tp_delay_hook = delay; tp_readkey_hook = readkey; tp_keypressed_hook = keypressed;
     tp_runerror_hook = runerror; g_vsync_hook = vsync;
-    g_fatal_hook = fatal; vf_fatal_hook = fatal; mod_missing_hook = missing_file; m_kb_bios_hook = kb_bios;
+    g_fatal_hook = fatal; vf_fatal_hook = fatal; mod_missing_hook = missing_file; qs_notice_hook = osd_set; m_kb_bios_hook = kb_bios;
     e_joy_read_hook = no_joystick; e_speaker_hook = sb_speaker;
     h0_blaster_hook = blaster_env;
     m_frame_sync_hook = frame_sync; m_cfg_loaded_hook = cfg_loaded;
@@ -938,7 +980,8 @@ int main(int argc, char **argv)
     int j = setjmp(halt_jb);
     if (!j) {
         if (single || demo || opt_mission) {
-            char a[64]; snprintf(a, sizeof a, "%s-RUN", demo ? "*DEMOMODE* " : "");
+            char a[128]; const char *ma = getenv("HH_MODARGS");     /* (tests: the program's own arguments) */
+            snprintf(a, sizeof a, "%s%s%s-RUN", demo ? "*DEMOMODE* " : "", ma ? ma : "", ma ? " " : "");
             halt_code = mod_exec(single ? single : "harry5.-0", a);
         } else carnage_main(nargs, cargs);
     }

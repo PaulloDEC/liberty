@@ -13,10 +13,15 @@ Options: --fullscreen, --scale N (window size), --nocorrect (square pixels inste
          --mission M --zone Z (start a level directly), --demo.
 Alt+Enter toggles fullscreen.  Game controllers are supported:
   in play   d-pad / stick move, A fire (Yes in questions), B thrust (No), X next weapon,
-            LB / RB look up / down, Back = Esc (quit question), Start = Game Options
+            LT / RT look up / down, LB / RB quicksave / quickload, Back = Esc (quit question),
+            Start = Game Options
             (Game Options > Controller and > Keyboard change the buttons and keys, also during play)
   in menus  d-pad move, A / X / Y / Start choose, B / Back go back, shoulders turn pages
 In play, F3 opens Game Options from the keyboard; P still pauses.
+Quicksave / quickload: F5 / F9 in play (bindable on the Keyboard and Controller pages; one
+quicksave, kept in quick.sav, loads only in the mission and zone it was made in).
+Writing a name with a controller: Up / Down change the letter, Right adds one, Left or B
+deletes, A finishes, Back cancels.
 
 Settings: harryport.ini in the game folder (made on the first run, with notes on every
 setting).  mode = original plays exactly like the DOS game; mode = enhanced turns on the

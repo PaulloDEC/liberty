@@ -49,6 +49,7 @@ static uint8_t *snapmem;
 static long n_spec, n_fail;
 
 void ra_input_changed(void) { input_serial++; }
+int ra_predicting(void) { return spec; }
 
 /* ---- stand-ins for the platform hooks while running ahead: any of them ends the attempt ---- */
 static void stop(void) { longjmp(jb, 2); }
