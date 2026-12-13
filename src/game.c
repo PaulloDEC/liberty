@@ -1402,6 +1402,27 @@ static void text_c(uint16_t x, uint16_t y, const uint8_t *pas, const char *suffi
     g_text(x, y, SCRATCH(0x300), 0);
 }
 
+/* Enhanced: a name with its last letter in yellow (lit) or as the font draws it */
+static void name_lit(uint16_t x, uint16_t y, const uint8_t *s, int lit)
+{
+    text_c(x, y, s, " ");
+    if (!lit || !s[0]) return;
+    static int yellow = -1;                  /* the palette's nearest to bright yellow */
+    if (yellow < 0) {
+        int best = 1 << 30;
+        for (int i = 1; i < 256; i++) {
+            int r = g_dac[i * 3] - 63, g = g_dac[i * 3 + 1] - 58, b = g_dac[i * 3 + 2];
+            int d = r * r + g * g + b * b;
+            if (d < best) { best = d; yellow = i; }
+        }
+    }
+    uint16_t cx = (uint16_t)(x + (s[0] - 1) * (8 + g_text_gap));
+    uint16_t fseg = W(U.font), gl = (uint16_t)((uint8_t)(s[s[0]] - 0x20) << 6);
+    for (int r = 0; r < 8; r++)
+        for (int k = 0; k < 8; k++)
+            if (*LP(fseg, (uint16_t)(gl + r * 8 + k))) *LP(0xa000, (uint16_t)(320 * (y + r) + cx + k)) = (uint8_t)yellow;
+}
+
 /* s0000_2665: line input at (x, y) with a blinking '*' cursor; Esc gives "<cancel>" */
 static void input_line(uint8_t *dst, uint16_t x, uint16_t y, uint8_t maxlen)
 {
@@ -1414,15 +1435,22 @@ static void input_line(uint8_t *dst, uint16_t x, uint16_t y, uint8_t maxlen)
     if (m_pad_active) { s[0] = 1; s[1] = 'A'; }
     mn_save_note(1);
     for (;;) {
-        do {
-            if (m_pad_active && s[0]) {
-                uint8_t t[256]; memcpy(t, s, (size_t)s[0] + 1);
-                text_c(x, y, s, " "); tp_delay(0x32);
-                t[t[0]] = ' '; text_c(x, y, t, " "); tp_delay(0x32);
-            } else {
-                text_c(x, y, s, "* "); tp_delay(0x32);
-                text_c(x, y, s, " "); tp_delay(0x32);
+        if (mn_enabled) {
+            /* Enhanced: written by a controller, the letter being chosen blinks yellow (by
+               keyboard, the '*' cursor as before); a change by the controller draws at once */
+            int lit = 1;
+            for (;;) {
+                if (m_pad_active && s[0]) name_lit(x, y, s, lit);
+                else text_c(x, y, s, lit ? "* " : " ");
+                for (int t = 0; t < 5 && !tp_keypressed() && !mn_text_dirty; t++) tp_delay(10);
+                if (tp_keypressed() || mn_text_dirty) break;
+                lit = !lit;
             }
+            if (mn_text_dirty) { mn_text_dirty = 0; continue; }
+        }
+        else do {
+            text_c(x, y, s, "* "); tp_delay(0x32);
+            text_c(x, y, s, " "); tp_delay(0x32);
         } while (!tp_keypressed());
         uint8_t c = (uint8_t)toupper(tp_readkey());
         if (c == 0x1b) { dst[0] = 8; memcpy(dst + 1, "<cancel>", 8); break; }
@@ -1461,6 +1489,7 @@ void m_save_menu(void)
     g_screen(0);
     g_vga_bank(0);
     g_load_pcx(pstr_tmp(0x200, "save1.pcx", NULL));
+    g_text_gap = mn_enabled;                /* Enhanced: a pixel between the letters */
     for (int i = 1; i <= 5; i++) {
         uint16_t y = (uint16_t)(i * 10 + 0x37);
         g_vga_bank(0);
@@ -1502,6 +1531,7 @@ void m_save_menu(void)
     } else {
         while (keysnap(1)) tp_idle();
     }
+    g_text_gap = 0;
     g_screen(0);
     memcpy(LP(0xa000, 0), saved, 0xfa00);
     map_palette();

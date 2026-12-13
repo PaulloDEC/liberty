@@ -754,3 +754,14 @@ Later / optional: Instructions pages in live text; F1 keyboard chart over the pa
   copies of the zone's graphics / sounds / music are not in it).  Actions A_QSAVE / A_QLOAD
   (F5 / F9; pad LB / RB, look up / down moved to LT / RT) are taken by the platform, never sent to the game; F4-F9
   and F11 are now bindable.  Keyboard remap page: 11 rows at an 11-pixel pitch.
+
+## Name entry polish (Paul, 2026-12-12)
+- The controller now changes the name in place (pad_text edits mn_text_buf and sets
+  mn_text_dirty) instead of sending Backspace + letter: no '*' cursor flash between letters and
+  the letter before no longer blinks.  input_line (Enhanced) redraws at once on a change; harry8
+  too.
+- The letter being chosen blinks between the font's colour and yellow (the palette's nearest to
+  63,58,0; name_lit recolours the glyph's pixels).  Keyboard typing keeps the '*' cursor.
+- g_text_gap: Enhanced draws save names (Save, Resume and the entry) with a pixel between the
+  8-pixel cells; the font's C and B etc. touched (the DOS game's look).  20 letters still end
+  well before the zone numbers at x 250.

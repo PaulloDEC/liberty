@@ -193,19 +193,20 @@ static int pad_held_dir = -1; static uint32_t pad_repeat_at;
 static void pad_text(int b)
 {
     const char *set = pad_text_set(); int n = (int)strlen(set), len = mn_text_buf[0];
-    switch (b) {
+    switch (b) {              /* (the name is changed where it is: one step, no Backspace between) */
     case PB_UP: case PB_DOWN: {
-        if (!len) { bios_push(set[b == PB_DOWN ? 0 : n - 1], 0); break; }
+        if (!len) { mn_text_buf[0] = 1; mn_text_buf[1] = (uint8_t)set[b == PB_DOWN ? 0 : n - 1]; break; }
         const char *p = strchr(set, mn_text_buf[len]);
         int i = p ? (int)(p - set) : 0;
-        i = (i + (b == PB_DOWN ? 1 : n - 1)) % n;
-        bios_push(8, 0x0e); bios_push(set[i], 0);
+        mn_text_buf[len] = (uint8_t)set[(i + (b == PB_DOWN ? 1 : n - 1)) % n];
         break; }
-    case PB_RIGHT: if (len < mn_text_max) bios_push(set[0], 0); break;
-    case PB_LEFT: case PB_B: bios_push(8, 0x0e); break;
-    case PB_A: case PB_START: bios_push(13, 0x1c); break;
-    case PB_BACK: bios_push(27, 0x01); break;
+    case PB_RIGHT: if (len < mn_text_max) { mn_text_buf[len + 1] = (uint8_t)set[0]; mn_text_buf[0] = (uint8_t)(len + 1); } break;
+    case PB_LEFT: case PB_B: if (len) mn_text_buf[0] = (uint8_t)(len - 1); break;
+    case PB_A: case PB_START: bios_push(13, 0x1c); return;
+    case PB_BACK: bios_push(27, 0x01); return;
+    default: return;
     }
+    mn_text_dirty = 1;
 }
 /* a controller button: its press is mapped for wherever the game is (menu, play, a capture); its
  * release lets go of exactly the keys the press sent, wherever the game has got to since */

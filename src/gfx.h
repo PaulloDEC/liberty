@@ -13,6 +13,7 @@ void g_flash(void);
 void g_fade_out(void);
 void g_rect(uint32_t buf, uint16_t x1, uint16_t y1, uint16_t x2, uint16_t y2, uint16_t stride, uint8_t c);
 void g_vfill(uint16_t x1, uint16_t y1, uint16_t x2, uint16_t y2, uint8_t c);
+extern int g_text_gap;                /* Enhanced: extra pixels between letters */
 void g_text(uint16_t x, uint16_t y, uint32_t str, uint8_t mode);
 void g_icon(uint16_t icon, uint16_t x, uint16_t y, uint8_t masked);
 extern void (*g_vsync_hook)(void);

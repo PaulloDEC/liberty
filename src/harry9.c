@@ -350,6 +350,7 @@ static void restore(void)
     screen(0);
     load_pcx("gover.pcx");
     load_pcx("resume1.pcx");
+    g_text_gap = mn_enabled;                /* Enhanced: a pixel between the letters */
     for (int i = 1; i <= 5; i++) {
         uint16_t y = (uint16_t)(i * 10 + 0x37);
         if (!ps_eq((uint16_t)SLOT(i), "<blank>")) {
@@ -359,6 +360,7 @@ static void restore(void)
             g_text(0xfa, y, pstr(s), 0);
         } else g_text(0x32, y, pstr("  <blank>"), 0);
     }
+    g_text_gap = 0;
     screen(1);
     uint8_t sel = 1;
     for (;;) {

@@ -49,7 +49,7 @@ void mn_save_note(int entering)
 static int menu_wide_w;
 int mn_capture, mn_captured = -1;
 uint8_t *mn_text_buf;
-int mn_text_max, mn_text_set;
+int mn_text_max, mn_text_set, mn_text_dirty;
 int mn_brand, mn_pad_menu, mn_scale_cur, mn_scale_max = 1, mn_music_kept;
 void (*mn_apply_hook)(void);
 

@@ -292,6 +292,7 @@ void g_vfill(uint16_t x1, uint16_t y1, uint16_t x2, uint16_t y2, uint8_t c)
 
 /* s10f8_21d2: draw a Pascal string with the 8x8 font (segment at DS:BD12) directly to VRAM.
  * mode 1 = transparent (colour 0 skipped), otherwise opaque. */
+int g_text_gap;                          /* Enhanced: extra pixels between letters (names) */
 void g_text(uint16_t x, uint16_t y, uint32_t str, uint8_t mode)
 {
     uint16_t fseg = W(U.font);
@@ -313,7 +314,7 @@ void g_text(uint16_t x, uint16_t y, uint32_t str, uint8_t mode)
             }
             si = (uint16_t)(si + 8); d = (uint16_t)(d + 320);
         }
-        di = (uint16_t)(di + 8);
+        di = (uint16_t)(di + 8 + g_text_gap);
     } while (--cnt);
 }
 
