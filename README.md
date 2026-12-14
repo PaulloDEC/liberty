@@ -2,18 +2,18 @@
 
 **AI Disclosure: Pretty much the entire project was created by Claude AI. Widescreen-enhanced artwork and other minor graphic alterations are the exception.**
 
-Liberty is a native, modern PC version of **Halloween Harry** (released as freeware under the name **Alien Carnage**), the 1993 DOS platform shooter by SubZero Software, published by Apogee. It isn't an emulator. The whole game has been rebuilt as native code, so it runs directly on Windows, Linux and the Steam Deck. You can play it exactly as it was in 1993, or switch on a set of modern improvements.
+Liberty is a native, modern PC version of **Alien Carnage** (also known as **Halloween Harry**), the 1993 DOS platform shooter by SubZero Software, published by Apogee. The whole game has been pulled apart and rebuilt from the ground up, so it now runs directly on Windows, Linux (including the Steam Deck, naturally). You can play it exactly as it was in 1993, or switch on a set of modern improvements.
 
 ## Getting started
 
-1. Download the freeware game from [DOS Games Archive](https://www.dosgamesarchive.com/download/alien-carnage) and unzip it into a folder.
+1. Download the freeware game from [DOS Games Archive](https://www.dosgamesarchive.com/download/alien-carnage) (or wherever else you can find it) and unzip it into a folder.
 2. Download the latest Liberty build for your system from the [Releases](../../releases) page.
 3. Copy everything from the Liberty download into the game folder (alongside `HARRY.-0`).
 4. Run `liberty.exe` (Windows) or `liberty` (Linux / Steam Deck).
 
 `required_files.txt` lists the game files Liberty needs. Settings live in `harryport.ini`, which is created on the first run, but you can change nearly everything from the in-game **Game Options** menu (**F3**, or **Start** on a controller).
 
-## What's new
+## What does Liberty offer over the original release?
 
 - **Widescreen**: 16:9, 16:10 and 21:9 views with extended artwork, plus HUD options (classic, off or overlay).
 - **Smooth motion** at 60 fps or your display's full refresh rate, with run-ahead to cut input delay.
