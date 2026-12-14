@@ -1,6 +1,6 @@
-# Liberty
+# Liberty - An enhanced PC port of Apogee's "Alien Carnage/Halloween Harry"
 
-**AI Disclosure: Pretty much the entire project was created by Claude AI. Widescreen-enhanced artwork and custom HUDs are the exception.**
+**AI Disclosure: Pretty much the entire project was created by Claude AI. Widescreen-enhanced artwork and other minor graphic alterations are the exception.**
 
 Liberty is a native, modern PC version of **Halloween Harry** (released as freeware under the name **Alien Carnage**), the 1993 DOS platform shooter by SubZero Software, published by Apogee. It isn't an emulator. The whole game has been rebuilt as native code, so it runs directly on Windows, Linux and the Steam Deck. You can play it exactly as it was in 1993, or switch on a set of modern improvements.
 
@@ -20,7 +20,7 @@ Liberty is a native, modern PC version of **Halloween Harry** (released as freew
 - **Full controller support**, including menus and name entry, plus remappable keys and buttons.
 - **Quicksave and quickload** (F5 / F9, or the bumpers).
 - **New Game Options menus** in the game's own style, usable during play.
-- **Decaf Mode**: an optional gentler control scheme with finer steps, tap-to-step, jetpack momentum and softer falls.
+- **Decaf Mode**: an optional, experimental control scheme with finer steps, tap-to-step, jetpack momentum and softer falls.
 - **Better audio**: high-quality mixing, and sound effects that no longer cut each other (or the music) off.
 - **Halloween Harry or Alien Carnage** title branding, your choice.
 - Crisp scaling filters, windowed or fullscreen, fixes for a few original bugs, and an **Original mode** that plays exactly like the DOS game.
