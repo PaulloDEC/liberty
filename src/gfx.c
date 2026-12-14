@@ -11,10 +11,17 @@
 static inline uint8_t *seg_at(uint32_t fp, uint16_t add) { return LP((uint16_t)(fp >> 16), (uint16_t)((uint16_t)fp + add)); }
 /* Word access at seg:FFFF touches the byte at seg*16+10000h (no wrap), as on DOSBox/386 real mode.
  * Offsets themselves wrap at 16 bits between accesses. */
+int g_word_wrap;
 static inline void movsw(uint32_t dfp, uint16_t d, uint32_t sfp, uint16_t s)
 {
     uint8_t *dp = seg_at(dfp, d), *sp = seg_at(sfp, s);
-    dp[0] = sp[0]; dp[1] = sp[1];
+    dp[0] = sp[0];
+    /* the game's own pictures only ever start a word at an even offset, so this never spills;
+       the Enhanced redraws (an odd in-between camera) would put the spilled byte on the tile
+       graphics that follow screen_buf0 -- tile 0's first pixel, which the front layer then draws
+       as a dot on every blank tile (Paul's "dots").  The byte belongs to a pixel below the view
+       (offset 10000h), so it is dropped. */
+    if (!(g_word_wrap && d == 0xffff)) dp[1] = sp[1];
 }
 
 /* s10f8_14d8: opaque 16x16 tile at (x, y) of screen_buf0 */

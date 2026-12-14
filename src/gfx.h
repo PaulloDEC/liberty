@@ -4,6 +4,7 @@
 void g_tile_opaque(uint8_t tile, int16_t y, int16_t x);
 void g_tile_masked(uint8_t tile, int16_t y, int16_t x);
 void g_draw_layer(uint16_t layer, uint8_t mode);
+extern int g_word_wrap;               /* Enhanced redraws: a word write at FFFF wraps (no spill) */
 void g_present(void);
 uint32_t g_frame_data(uint16_t f);
 void g_sprite(uint16_t f, int16_t x, int16_t y, uint8_t mirror, uint8_t flash);

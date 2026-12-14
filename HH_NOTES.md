@@ -781,7 +781,7 @@ Later / optional: Instructions pages in live text; F1 keyboard chart over the pa
   24000 the sum is rounded off softly.  Original audio keeps the DOS behaviour (t_sbmix).
 
 ## Release prep (2026-12-14)
-- The program files stay required (Paul's choice pending; recommended B): the port loads each
+- The program files stay required (Paul, 2026-12-14: fine; the built-in art stays too): the port loads each
   original image for its initialised data (DGROUP: 192 B..6 KB, ~48 KB in all; HARRY0 also
   reads a code-segment key table, MEM[FE_BASE*16+0x218]).  The freeware readme.txt (point 3)
   keeps all rights with John Passfield and rules out using the materials in other projects, so
@@ -792,3 +792,17 @@ Later / optional: Instructions pages in live text; F1 keyboard chart over the pa
   never exits 3) and HARRY99 (never run).  A folder with just these files starts and plays.
 - CI: actions/upload-artifact@v7 with archive: false (one archive per download); packages carry
   required_files.txt and LICENSE (MIT).  README.md for GitHub.
+
+## Paul's "dots" found (2026-12-14)
+- Cause: g_tile_opaque writes words (movsw); a word at screen_buf0:FFFF puts its high byte at
+  seg*16+10000h -- the start of the tile graphics (screen_buf1), i.e. tile 0's first pixel.  The
+  game's own pictures always start words at even offsets (camera / backdrop positions even), so
+  it never happens there; the Enhanced redraws (ip_draw_view: odd in-between camera, and the
+  smooth backdrop position floor(cx/4 - 0.5), which is odd even at key frames) hit it.  The front
+  layer then drew tile 0 (blank, masked) with that pixel set: a dot at the corner of every blank
+  front tile, world-locked, over sprites, in the colours of whatever was being drawn.  Found with
+  a staged redraw and a watched byte (M2Z1, map pixel 1120,1360: front tile 00, px odd).
+- Fix: g_word_wrap (set only around ip_draw_view's m_draw_scene) drops that byte (it belongs to a
+  pixel below the view).  The game's own drawing is unchanged (tests, IPCHECK, RACHECK clean).
+- HUD off goes through ws_render for every frame, so with that option the dots could show even
+  without interpolation: Paul's M3Z1 HUD-off dots are probably the same; to be confirmed.

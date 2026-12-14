@@ -18,6 +18,8 @@
 #include "gfx.h"
 #include "game.h"
 #include "interp.h"
+#include "gfx.h"
+#include "game.h"
 
 ip_keyframe ip_kprev, ip_kcur;
 void (*ip_pre_draw_hook)(int16_t view_cx, int16_t view_cy);
@@ -137,7 +139,7 @@ void ip_draw_view(const ip_keyframe *ka, const ip_keyframe *kb, double alpha, in
         I(a + R_Y) = lerp(ka->y[i], kb->y[i], alpha, 48);
     }
     if (ip_pre_draw_hook) ip_pre_draw_hook(kb->cx, kb->cy);
-    g_noload = 1; m_draw_scene(); g_noload = 0;
+    g_noload = 1; g_word_wrap = 1; m_draw_scene(); g_word_wrap = 0; g_noload = 0;
     uint16_t bs = (uint16_t)(screen_buf0 >> 16), bo = (uint16_t)screen_buf0;
     for (int y = 0; y < 144; y++)
         for (int x = 0; x < 288; x++) out[y * 288 + x] = *LP(bs, (uint16_t)(bo + y * 0x198 + x));
