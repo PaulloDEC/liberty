@@ -25,7 +25,8 @@ deletes, A finishes, Back cancels.
 
 Settings: harryport.ini in the game folder (made on the first run, with notes on every
 setting).  mode = original plays exactly like the DOS game; mode = enhanced turns on the
-improvements: full-quality sound mixing, smooth motion at your display's refresh rate, and
+improvements: full-quality sound mixing with sound effects that no longer cut each other off,
+smooth motion at your display's refresh rate (framerate = high, 60 or original), and
 run-ahead (less input delay), no DOS text screens at start and exit, clean fade-ins on the
 logo screens (fades = clean), and widescreen (widescreen = fill / 16:9 / off; hud = on / off /
 overlay).  Picture options: filter = sharp / nearest / smooth, integer,

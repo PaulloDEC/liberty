@@ -56,8 +56,8 @@ predicted frame must equal the real one when no key changed), HH_IPTRACE=1, HH_M
 you push.  The folder that contains `CMakeLists.txt` must be the root of the repository.
 1. Push your commits with GitHub Desktop as usual.
 2. On github.com open the repository, then the **Actions** tab: a "build" run appears.  Click
-   it; when both jobs are green, the zipped builds are under **Artifacts** at the bottom
-   (`liberty-windows-x64`, `liberty-linux-x64`).
+   it; when both jobs are green, the builds are under **Artifacts** at the bottom
+   (`liberty-windows-x64.zip`, `liberty-linux-x64.tar.gz`; each downloads as that one archive).
 3. To publish a release: in GitHub Desktop open **History**, right-click the commit, choose
    **Create Tag...**, name it like `v0.1.0`, then **Push origin** (it pushes the tag too).
    The run for that tag attaches both builds to a new Release on the repository's

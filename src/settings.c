@@ -44,8 +44,9 @@ static const char *DEFAULT_TEXT =
     "filter = sharp\n"
     "integer = 0\n"
     "vsync = 1\n"
-    "# motion: framerate = high (smooth in-between pictures at the display's rate; the game itself\n"
-    "#         still runs at its 27 steps a second) or original; auto = follow mode\n"
+    "# motion: framerate = high (smooth in-between pictures at the display's rate), 60 (the same,\n"
+    "#         at most 60 a second) or original (the DOS game's 27); the game itself always runs\n"
+    "#         at its 27 steps a second; auto = follow mode\n"
     "framerate = auto\n"
     "# runahead = 1 shows each step one frame early, taking back the delay the in-between\n"
     "#            pictures add (more CPU); 0 = off; auto = follow mode\n"
@@ -99,7 +100,7 @@ static void apply(const char *k, const char *v)
     else if (!strcmp(k, "filter")) hh_cfg.filter = !strcmp(v, "nearest") ? HH_NEAREST : !strcmp(v, "smooth") ? HH_SMOOTH : HH_SHARP;
     else if (!strcmp(k, "integer")) hh_cfg.integer = atoi(v) != 0;
     else if (!strcmp(k, "vsync")) hh_cfg.vsync = atoi(v) != 0;
-    else if (!strcmp(k, "framerate")) hh_cfg.framerate = !strcmp(v, "high") ? 1 : !strcmp(v, "original") ? 0 : -1;
+    else if (!strcmp(k, "framerate")) hh_cfg.framerate = !strcmp(v, "high") ? 1 : !strcmp(v, "60") ? 2 : !strcmp(v, "original") ? 0 : -1;
     else if (!strcmp(k, "runahead")) hh_cfg.runahead = !strcmp(v, "auto") ? -1 : atoi(v) != 0;
     else if (!strcmp(k, "text_screens")) hh_cfg.text_screens = !strcmp(v, "show") ? 1 : !strcmp(v, "skip") ? 0 : -1;
     else if (!strcmp(k, "fades")) hh_cfg.fades = !strcmp(v, "clean") ? 1 : !strcmp(v, "original") ? 0 : -1;
@@ -168,7 +169,9 @@ void settings_load(void)
 }
 
 int settings_audio_hq(void) { return hh_cfg.audio_hq < 0 ? hh_cfg.mode == HH_ENHANCED : hh_cfg.audio_hq; }
-int settings_high_fps(void) { return hh_cfg.framerate < 0 ? hh_cfg.mode == HH_ENHANCED : hh_cfg.framerate; }
+int settings_high_fps(void) { return hh_cfg.framerate < 0 ? hh_cfg.mode == HH_ENHANCED : hh_cfg.framerate != 0; }
+/* the most in-between pictures a second: 60 for framerate = 60, else as many as the display takes */
+int settings_fps_cap(void) { return hh_cfg.framerate == 2 ? 60 : 300; }
 int settings_runahead(void) { return hh_cfg.runahead < 0 ? hh_cfg.mode == HH_ENHANCED : hh_cfg.runahead; }
 int settings_text_screens(void) { return hh_cfg.text_screens < 0 ? hh_cfg.mode != HH_ENHANCED : hh_cfg.text_screens; }
 int settings_clean_fades(void) { return hh_cfg.fades < 0 ? hh_cfg.mode == HH_ENHANCED : hh_cfg.fades; }

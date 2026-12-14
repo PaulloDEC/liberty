@@ -62,6 +62,7 @@ static uint16_t rowptr;                            /* F704 */
 static int running;                                /* blocks are being played */
 static const volatile uint8_t *mvol; static uint8_t mvol_default = 0xff;   /* F610 */
 static int hq;
+static int out_rate = 44100;
 
 static const uint16_t periods[36] = {              /* DS:0F9E (ascending), DS:0FE4 - 2 * (n + 12) */
     113, 120, 127, 135, 143, 151, 160, 170, 180, 190, 202, 214, 226, 240, 254, 269, 285, 302,
@@ -206,11 +207,13 @@ static void tables(uint16_t rate)                                /* s133d_050b *
 }
 
 static void mix_block(uint8_t *out);
+static void voices_clear(void);
 
 static uint8_t pre[2][2048]; static int npre;
 
 void sb_start(int device)                                        /* s133d_0808 */
 {
+    voices_clear();
     if (device != 2 && device != 3) return;
     uint32_t k = device == 2 ? 0x10 : 8;
     if (!mvol) mvol = &mvol_default;
@@ -229,6 +232,7 @@ void sb_start(int device)                                        /* s133d_0808 *
 
 void sb_stop(void)                                               /* s133d_09e5 */
 {
+    voices_clear();
     if (!running) return;
     for (int i = 0; i < 4; i++) c[i].muted = 1;
     paused = 1;
@@ -247,10 +251,33 @@ void sb_play(int music_off)                                      /* s133d_0a53 *
     if (!music_off) for (int i = 0; i < 4; i++) c[i].muted = 0;
 }
 
+/* Enhanced audio: effects get voices of their own instead of taking over song channel 2 or 3,
+ * so a new effect (or the song's next note there) no longer cuts one off, and the song keeps
+ * its notes.  At most VOICES at once (the oldest gives way) and two of the same effect (rapid
+ * fire would otherwise pile up).  A voice is heard only while the channel it was asked for is
+ * (the front-ends mute them all for "music off"). */
+#define VOICES 8
+static struct { int id, ch; double pos, inc; uint16_t end; uint8_t vol; uint32_t age; } v[VOICES];
+static uint32_t v_age;
+static void voice_start(int ch, int vol, uint8_t n12, int id)
+{
+    int pick = -1, same = 0, oldest_same = -1;
+    for (int i = 0; i < VOICES; i++)
+        if (v[i].id >= 0 && v[i].id == id) { same++; if (oldest_same < 0 || v[i].age < v[oldest_same].age) oldest_same = i; }
+    if (same >= 2) pick = oldest_same;
+    for (int i = 0; i < VOICES && pick < 0; i++) if (v[i].id < 0) pick = i;
+    if (pick < 0) { pick = 0; for (int i = 1; i < VOICES; i++) if (v[i].age < v[pick].age) pick = i; }
+    v[pick].id = id; v[pick].ch = ch; v[pick].pos = 0; v[pick].end = sfx_end[id];
+    v[pick].vol = (uint8_t)vol; v[pick].age = ++v_age;
+    v[pick].inc = (n12 < 36 ? note_step[n12] : 0) / 256.0 * rate_hz / out_rate;
+}
+static void voices_clear(void) { for (int i = 0; i < VOICES; i++) v[i].id = -1; }
+
 void sb_sfx(int ch, int vol, int pitch, int id)                  /* s133d_0436 */
 {
     if (ch < 0 || ch > 3 || id < 0 || id >= SB_MAX_SFX || !sfx[id]) return;
     uint8_t n12 = (uint8_t)(pitch + 12);
+    if (hq) { voice_start(ch, vol, n12, id); return; }
     c[ch].frac0 = 0; c[ch].pos = 0; c[ch].src = (uint16_t)(100 + id); c[ch].trig++;
     c[ch].end = sfx_end[id]; c[ch].loopst = 0; c[ch].looplen = 0;
     c[ch].vslide = 0; c[ch].vol = (uint8_t)vol;
@@ -395,7 +422,6 @@ int sb_next_block(uint8_t *out)
 
 /* ---- output: Original = the 8-bit stream, linearly resampled; Enhanced = the same replayer
    mixed at the output rate (16-bit, interpolated samples, no per-block fraction reset) ---- */
-static int out_rate = 44100;
 static uint8_t cur[2048]; static int cur_n, cur_i; static double phase;
 static int prev_s;
 
@@ -432,8 +458,20 @@ static void hq_mix(int16_t *outp, int frames)
             hpos[ch] += (c[ch].step / 256.0) * rate_hz / out_rate;
             c[ch].pos = (uint16_t)hpos[ch];
         }
-        int v = acc;                       /* (the same level as the 8-bit stream) */
-        outp[2 * f] = outp[2 * f + 1] = (int16_t)(v > 32767 ? 32767 : v < -32768 ? -32768 : v);
+        for (int i = 0; i < VOICES; i++) {
+            if (v[i].id < 0) continue;
+            const int8_t *d = sfx[v[i].id];
+            uint16_t end = v[i].end < sfx_end[v[i].id] ? v[i].end : sfx_end[v[i].id];   /* (reloaded) */
+            if (!d || v[i].pos >= end) { v[i].id = -1; continue; }
+            uint16_t p = (uint16_t)v[i].pos; double fr = v[i].pos - p;
+            double s = d[p] * (1 - fr) + d[(uint16_t)(p + 1 < end ? p + 1 : p)] * fr;
+            if (!c[v[i].ch].muted) acc += (int)(s * v[i].vol * *mvol / 255.0);
+            v[i].pos += v[i].inc;
+        }
+        /* more voices can add up past the 8-bit stream's range: round the top off softly */
+        int lv = acc, a = lv < 0 ? -lv : lv;
+        if (a > 24000) { a = 24000 + (int)(8767.0 * (a - 24000) / (a - 24000 + 8767.0)); lv = lv < 0 ? -a : a; }
+        outp[2 * f] = outp[2 * f + 1] = (int16_t)lv;
     }
 }
 
@@ -504,6 +542,7 @@ void sb_debug_set_tail(int id, const uint8_t *b) { if (sfx[id]) memcpy(sfx[id] +
 /* a freshly loaded driver (tests) */
 void sb_reset(void)
 {
+    voices_clear();
     sb_free_song(); memset(c, 0, sizeof c); paused = 1; speed = counter = ordpos = brk = looped = 0;
     rowptr = 0; running = 0; npre = 0; reg_bx = reg_ax = 0;
 }

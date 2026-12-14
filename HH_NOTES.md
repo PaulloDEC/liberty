@@ -550,7 +550,7 @@ from the launch.
   places (Move 85, Select 168, Exit 243; 67/72); the note line in the menu font at y 140.
 - Original menus (menus = original) and Original mode: unchanged; t_fe harry0 5/5, harry11 6/6,
   suite 154 x "0 failed".
-- Not done yet: a 60 fps cap choice for Framerate.
+- (The 60 fps cap: done in Phase 9.)
 - Revision (2026-11-29, Paul's notes): Pixels dropped from the menu (aspect stays an ini key);
   "Scaling Any/Whole" -> "Integer Scaling Off/On"; Screen -> Window: 1x..Nx / Fullscreen (N =
   the largest multiple of win_base() that fits 95% x 90% of the desktop's usable area; choosing
@@ -765,3 +765,30 @@ Later / optional: Instructions pages in live text; F1 keyboard chart over the pa
 - g_text_gap: Enhanced draws save names (Save, Resume and the entry) with a pixel between the
   8-pixel cells; the font's C and B etc. touched (the DOS game's look).  20 letters still end
   well before the zone numbers at x 250.
+
+## Phase 9 (2026-12-13)
+- Framerate: Original / 60 / Display (Paul).  The game's own rate: PIT 54.6 Hz, s0000_3e7a waits
+  2 ticks -> 27.3 logic steps a second, always.  60 and Display draw in-between pictures
+  (interp.c); 60 presents on an even schedule (t_cap_next, restarting after a stall) instead of
+  "16.7 ms since the last" (1 ms sleeps would make that ~55/s).  ini: framerate = original / 60 /
+  high / auto (hh_cfg.framerate 0 / 2 / 1 / -1; settings_fps_cap 60 or 300).  Measured on the
+  dummy driver: 16.66 ms average between pictures.  30 was left out: barely above 27.
+- Effects no longer cut each other off (Enhanced audio, sb_hq): sb_sfx starts a voice of its own
+  (8 voices, the oldest gives way; at most 2 of one effect, oldest of those gives way) instead of
+  taking over song channel 2/3, so neither a new effect nor the song's next note on that channel
+  stops it, and the song keeps its notes.  A voice is heard only while its requested channel is
+  unmuted (front-ends mute all four for music off).  Same level per voice as a channel; above
+  24000 the sum is rounded off softly.  Original audio keeps the DOS behaviour (t_sbmix).
+
+## Release prep (2026-12-14)
+- The program files stay required (Paul's choice pending; recommended B): the port loads each
+  original image for its initialised data (DGROUP: 192 B..6 KB, ~48 KB in all; HARRY0 also
+  reads a code-segment key table, MEM[FE_BASE*16+0x218]).  The freeware readme.txt (point 3)
+  keeps all rights with John Passfield and rules out using the materials in other projects, so
+  embedding that data was not done.
+- required_files.txt: HARRY0-5, 8-11, 13-15 programs (HARRY4 runs at every mission end in the
+  registered/freeware game), HARRY.-0, HARRY.HSB, MAPS/SFX/INTRO/ORDER.-0, ALIEN.ICO,
+  REGEND.SCR, DT.1-4.  Not needed: CARNAGE.EXE, ac-help.exe, the PDF, readme.txt, HARRY7 (menu
+  never exits 3) and HARRY99 (never run).  A folder with just these files starts and plays.
+- CI: actions/upload-artifact@v7 with archive: false (one archive per download); packages carry
+  required_files.txt and LICENSE (MIT).  README.md for GitHub.

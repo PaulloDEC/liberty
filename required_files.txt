@@ -1,0 +1,23 @@
+Liberty - files needed from the Alien Carnage freeware release
+==============================================================
+
+Get the game from https://www.dosgamesarchive.com/download/alien-carnage and put Liberty
+in the same folder.  Liberty needs these files from it (any upper/lower case):
+
+  Game programs:  HARRY0.-0   HARRY1.-0   HARRY2.-0   HARRY3.-0   HARRY4.-0
+                  HARRY5.-0   HARRY8.-0   HARRY9.-0   HARRY10.-0  HARRY11.-0
+                  HARRY13.-0  HARRY14.-0  HARRY15.-0
+                  (Liberty runs its own versions of these, but reads their built-in
+                  text, tables and palettes)
+
+  Game data:      HARRY.-0    HARRY.HSB   MAPS.-0     SFX.-0      INTRO.-0
+                  ORDER.-0    ALIEN.ICO   REGEND.SCR
+                  DT.1  DT.2  DT.3  DT.4   (demo recordings)
+
+Not needed (safe to leave out or delete):
+  CARNAGE.EXE, ac-help.exe, Alien Carnage.pdf, readme.txt (worth a read, though),
+  HARRY7.-0, HARRY99.-0 (early programs the game never runs)
+
+Liberty writes these itself, in the same folder:
+  HARRY.CFG (game setup), HARRY.TOP (high scores), SLOT.1 - SLOT.5 (saved games),
+  quick.sav (quicksave), harryport.ini (Liberty's settings)

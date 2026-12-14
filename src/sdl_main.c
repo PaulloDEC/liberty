@@ -744,6 +744,7 @@ static void run_timers(void)
     if (t > t_next_tick + 1.0) t_next_tick = t;           /* after a stall, don't race */
 }
 
+static double t_cap_next;                /* framerate = 60: when the next picture is due */
 static void idle(void)
 {
     script_keys_ex(1);
@@ -751,8 +752,18 @@ static void idle(void)
     run_timers();
     if (!m_in_session) tap_release(1);
     ra_service();
-    /* in-between pictures as often as the display takes them (vsync paces), at most 300/s */
-    if (now() - t_last_present >= ((ip_enabled && ip_ready()) || (ra_enabled && ra_valid) ? 1.0 / 300 : 1.0 / 70)) present();
+    /* in-between pictures as often as the display takes them (vsync paces), at most 300/s, or on an
+       even 60 a second for framerate = 60 (a schedule, not "16.7 ms since the last", which the 1 ms
+       sleeps would stretch to ~55/s) */
+    if ((ip_enabled && ip_ready()) || (ra_enabled && ra_valid)) {
+        double t = now(), step = 1.0 / settings_fps_cap();
+        if (settings_fps_cap() >= 300) { if (t - t_last_present >= step) present(); }
+        else if (t >= t_cap_next) {
+            t_cap_next = t - t_cap_next > step ? t + step : t_cap_next + step;   /* after a stall: restart */
+            present();
+        }
+    }
+    else if (now() - t_last_present >= 1.0 / 70) present();
     SDL_Delay(1);
 }
 

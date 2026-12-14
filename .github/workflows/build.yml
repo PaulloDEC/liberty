@@ -1,5 +1,7 @@
 # Builds the port for Windows (x64) and Linux (x64) on every push and pull request, and attaches
-# the zipped builds to a GitHub Release when a tag such as v0.1.0 is pushed.
+# the packaged builds to a GitHub Release when a tag such as v0.1.0 is pushed.
+# The build artifacts are uploaded as the package itself (archive: false), so a download is one
+# .zip / .tar.gz rather than a zip holding it.  (Linux stays a .tar.gz: zips drop the executable bit.)
 # No game data is involved: players copy the build into their Alien Carnage folder.
 name: build
 
@@ -30,12 +32,12 @@ jobs:
           New-Item -ItemType Directory dist | Out-Null
           Copy-Item build/Release/*.exe dist/
           Copy-Item build/Release/*.dll dist/
-          Copy-Item README-PLAYERS.txt dist/
+          Copy-Item README-PLAYERS.txt, required_files.txt, LICENSE dist/
           Compress-Archive -Path dist/* -DestinationPath liberty-windows-x64.zip
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
-          name: liberty-windows-x64
           path: liberty-windows-x64.zip
+          archive: false
       - name: Release
         if: startsWith(github.ref, 'refs/tags/v')
         uses: softprops/action-gh-release@v2
@@ -57,12 +59,12 @@ jobs:
           mkdir -p dist
           cp build/liberty dist/
           cp "$(ldconfig -p | grep -m1 'libSDL2-2.0.so.0 ' | sed 's/.*=> //')" dist/
-          cp README-PLAYERS.txt dist/
+          cp README-PLAYERS.txt required_files.txt LICENSE dist/
           tar -czf liberty-linux-x64.tar.gz -C dist .
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
-          name: liberty-linux-x64
           path: liberty-linux-x64.tar.gz
+          archive: false
       - name: Release
         if: startsWith(github.ref, 'refs/tags/v')
         uses: softprops/action-gh-release@v2

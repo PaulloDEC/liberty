@@ -42,7 +42,7 @@ static const struct { const char *label; const char *values[6]; } opt[O_COUNT] =
     [O_FILTER]    = { "Filter",       { "Sharp", "Nearest", "Smooth" } },
     [O_SCALING]   = { "Integer Scaling", { "Off", "On" } },
     [O_VSYNC]     = { "Vsync",        { "Off", "On" } },
-    [O_FRAMERATE] = { "Framerate",    { "Original", "Smooth" } },
+    [O_FRAMERATE] = { "Framerate",    { "Original", "60", "Display" } },
     [O_RUNAHEAD]  = { "Run-ahead",    { "Off", "On" } },
     [O_FADES]     = { "Fades",        { "Original", "Clean" } },
     [O_TEXT]      = { "Text Screens", { "Show", "Skip" } },
@@ -96,7 +96,7 @@ static int get(int id)
     case O_FILTER: return hh_cfg.filter;
     case O_SCALING: return hh_cfg.integer != 0;
     case O_VSYNC: return hh_cfg.vsync != 0;
-    case O_FRAMERATE: return settings_high_fps();
+    case O_FRAMERATE: return !settings_high_fps() ? 0 : settings_fps_cap() == 60 ? 1 : 2;
     case O_RUNAHEAD: return settings_runahead();
     case O_FADES: return settings_clean_fades();
     case O_TEXT: return !settings_text_screens();
@@ -132,7 +132,7 @@ static void set(int id, int v)
     case O_FILTER: hh_cfg.filter = v; break;
     case O_SCALING: hh_cfg.integer = v; break;
     case O_VSYNC: hh_cfg.vsync = v; break;
-    case O_FRAMERATE: hh_cfg.framerate = v; break;
+    case O_FRAMERATE: hh_cfg.framerate = v == 0 ? 0 : v == 1 ? 2 : 1; break;
     case O_RUNAHEAD: hh_cfg.runahead = v; break;
     case O_FADES: hh_cfg.fades = v; break;
     case O_TEXT: hh_cfg.text_screens = !v; break;
@@ -165,7 +165,7 @@ static void save(void)                          /* the changed port settings int
         case O_FILTER: settings_set("filter", filt_s[v]); break;
         case O_SCALING: settings_set("integer", v ? "1" : "0"); break;
         case O_VSYNC: settings_set("vsync", v ? "1" : "0"); break;
-        case O_FRAMERATE: settings_set("framerate", v ? "high" : "original"); break;
+        case O_FRAMERATE: settings_set("framerate", v == 0 ? "original" : v == 1 ? "60" : "high"); break;
         case O_RUNAHEAD: settings_set("runahead", v ? "1" : "0"); break;
         case O_FADES: settings_set("fades", v ? "clean" : "original"); break;
         case O_TEXT: settings_set("text_screens", v ? "skip" : "show"); break;
