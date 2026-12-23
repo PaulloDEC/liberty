@@ -1,4 +1,4 @@
-# Liberty
+<img width="1400" alt="liberty_github" src="https://github.com/user-attachments/assets/926dd80a-5650-47c9-a529-62176e5bdb6d" />
 
 **AI Disclosure: Pretty much the entire project was created by Claude AI. Widescreen-enhanced artwork and other minor graphic alterations are the exception.**
 
