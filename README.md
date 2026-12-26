@@ -119,7 +119,7 @@ You'll need a C compiler, CMake and SDL2. See [BUILDING.md](BUILDING.md) for Win
 ## Credits
 
 - **Halloween Harry / Alien Carnage** (1993) by John Passfield, Robert Crane and Tony Ball (SubZero Software), published by Apogee. Re-released as freeware in 2007. Halloween Harry is © John Passfield.
-- **Liberty:** PaulloDEC (Gnusto), built with Claude AI.
+- **Liberty:** Built with Claude AI, guided and tested by PaulloDEC.
 - **font8x8** by Daniel Hepper, based on work by Marcel Sondaar.
 
 ## Licence
